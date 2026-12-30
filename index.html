@@ -118,11 +118,14 @@ function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)
 function eur(c){var n=c<0,a=Math.abs(c);return(n?"-":"")+String(Math.floor(a/100)).replace(/\B(?=(\d{3})+$)/g,".")+","+pad(a%100)}
 /* "1.200,00", "1.200", "60,5" e "60.50"; NaN se non è un importo */
 function cents(v){var x=String(v).replace(/[\s€]/g,"");if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(x))x=x.replace(/\./g,"");x=x.replace(",",".");return/^\d+(\.\d{0,2})?$/.test(x)?Math.round(parseFloat(x)*100):NaN}
-/* Tutti gli importi in centesimi. La tariffa include il contributo del 2%. */
+/* Tutti gli importi in centesimi. Con st.cassa il contributo si aggiunge alla tariffa ed \u00e8 a carico del paziente;
+   le fatture emesse senza st.cassa hanno la tariffa che gi\u00e0 include il 2% e restano cos\u00ec. */
 function calc(rows,st){
-  var L=0,lines=rows.map(function(r){var g=r.price*r.qty;L+=g;return{desc:r.desc,qty:r.qty,net:Math.round(g*100/102)}});
-  var net=lines.reduce(function(a,l){return a+l.net},0),bollo=L>st.soglia?st.bollo:0;
-  return{lines:lines,cp:L-net,net:net,bollo:bollo,total:L+bollo}}
+  var L=0,lines=rows.map(function(r){var g=r.price*r.qty;L+=g;return{desc:r.desc,qty:r.qty,net:st.cassa?g:Math.round(g*100/102)}});
+  var net=lines.reduce(function(a,l){return a+l.net},0),cp=st.cassa?Math.round(net*st.cassa/100):L-net,base=net+cp,bollo=base>st.soglia?st.bollo:0;
+  return{lines:lines,cp:cp,net:net,bollo:bollo,total:base+bollo}}
+/* contributo ENPAP: 4% sulle fatture datate dal 1\u00b0 gennaio 2027, 2% prima */
+function newSt(date,st){var o=JSON.parse(JSON.stringify(st));o.cassa=date>="2027-01-01"?4:2;return o}
 /* Codice fiscale: formato e carattere di controllo */
 function cfCheck(s){var odd=[1,0,5,7,9,13,15,17,19,21,2,4,18,20,11,3,6,8,12,14,16,10,22,25,24,23],t=0;
   for(var i=0;i<15;i++){var c=s.charCodeAt(i),v=c<58?c-48:c-65;t+=i%2?v:odd[v]}return String.fromCharCode(65+t%26)}
@@ -264,7 +267,7 @@ function doc(inv){var st=stOf(inv),c=calc(inv.rows,st),p=inv.who,o=[],y,d;
   y=455+d;c.lines.forEach(function(l){t(60.7,y,"N.",1);t(90,y,String(l.qty),1);t(531,y,eur(l.net)+" €",0,12,1);
     wrap(l.desc.toUpperCase(),38).forEach(function(x,i){if(i)y+=15;t(110,y,x,1)});y+=20});
   d=y-475;
-  t(330,495+d,"C.P.",1);t(531,495+d,eur(c.cp)+" €",0,12,1);
+  t(330,495+d,st.cassa?"C.P. "+st.cassa+"%":"C.P.",1);t(531,495+d,eur(c.cp)+" €",0,12,1);
   t(330,519+d,"BOLLO",1);t(531,519+d,eur(c.bollo)+" €",0,12,1);
   t(330,542+d,"TOTALE DA PAGARE",1);t(531,542+d,eur(c.total)+" €",0,12,1);
   if(inv.pay)t(59.5,618+d,"PAGATO");
@@ -379,8 +382,8 @@ function problems(){var d=draft;
   if(n===nextNo(d.date)&&(o=outOfOrder(d.date,n)))return"La data è precedente alla fattura n. "+o.n+" ("+iso2it(o.date)+"): i numeri devono seguire le date.";
   if(d.rows.some(function(r){return!r.desc||!(r.qty>0)||!(r.price>0)}))return"Completa prestazione, numero e tariffa.";return""}
 function preview(){var d=draft,p=pat(d.pid),err=problems();
-  $("emit").disabled=$("emitp").disabled=!!err;say(err);if(!d.pid)$("msg").className="msg info";var c=calc(d.rows,S.st);$("tot").textContent=eur(c.total)+" €";$("tb").textContent=c.bollo?"(con bollo di "+eur(c.bollo)+" €)":"";$("nn").textContent=nextNo(d.date||today());
-  $("prev").innerHTML=p&&d.date?paper({n:numOf(d),date:d.date,who:p,rows:d.rows,pay:d.pay}):'<div class="card st">Qui compare l\'anteprima della fattura.</div>'}
+  $("emit").disabled=$("emitp").disabled=!!err;say(err);if(!d.pid)$("msg").className="msg info";var st=newSt(d.date||today(),S.st),c=calc(d.rows,st);$("tot").textContent=eur(c.total)+" €";$("tb").textContent=c.bollo?"(con bollo di "+eur(c.bollo)+" €)":"";$("nn").textContent=nextNo(d.date||today());
+  $("prev").innerHTML=p&&d.date?paper({n:numOf(d),date:d.date,who:p,rows:d.rows,pay:d.pay,st:st}):'<div class="card st">Qui compare l\'anteprima della fattura.</div>'}
 function filtered(){return S.inv.filter(function(i){return(!flt.y||yearOf(i)===flt.y)&&(!flt.p||i.pid===flt.p)&&(!flt.m||i.date.slice(5,7)===flt.m)&&(!flt.u||(!i.pay&&!i.void))}).sort(function(a,b){return b.date.localeCompare(a.date)||b.n-a.n})}
 function years(){var y={};S.inv.forEach(function(i){y[yearOf(i)]=1});y[today().slice(0,4)]=1;return Object.keys(y).sort().reverse()}
 var MESI="Gennaio Febbraio Marzo Aprile Maggio Giugno Luglio Agosto Settembre Ottobre Novembre Dicembre".split(" ");
@@ -396,8 +399,8 @@ function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
       '<div class="row"><label style="flex:0 1 110px">Titolo<select id="p-sig">'+options([["Sig.ra","Sig.ra"],["Sig.","Sig."]],p.sig)+"</select></label>"+field("Cognome","p-cognome",p.cognome,'autocomplete="off"')+field("Nome","p-nome",p.nome,'autocomplete="off"')+"</div>"+
       field("Codice fiscale","p-cf",p.cf,'maxlength="16" autocomplete="off" autocapitalize="characters"')+'<div id="cfh" class="hint"></div>'+
       '<div class="row"><label>La seduta è per un figlio?<select id="p-fg">'+options([["","No, è per chi riceve la fattura"],["M","Sì, per il figlio"],["F","Sì, per la figlia"]],p.fg||"")+'</select></label><div id="fgbox"'+(p.fg?"":" hidden")+">"+field("Nome del figlio o della figlia (anche cognome, se diverso)","p-fgn",p.fgn||"")+'</div></div><p class="hint" id="fgh"'+(p.fg?"":" hidden")+">Sopra vanno i dati del genitore che riceve la fattura.</p>"+
-      '<h3>Indirizzo</h3><div class="row">'+field("Comune","p-citta",p.citta,'autocomplete="off"')+'<div style="flex:0 1 130px">'+field("Provincia","p-prov",p.prov,'maxlength="2"')+'</div></div><div id="sug"></div><div id="cityh" class="hint"></div><div class="row"><div style="flex:3 1 220px">'+field("Via o piazza","p-via",p.via,'autocomplete="off"')+'</div><div style="flex:0 1 130px">'+field("Civico","p-civ",p.civ||"",'autocomplete="off"')+'</div></div><div id="sugv"></div><div id="sugc"></div><div id="viah" class="hint"></div>'+
-      '<h3>Fatturazione</h3><div class="row">'+field("Tariffa a seduta €","p-tar",eur(p.tariffa),'inputmode="decimal"')+'<label style="flex:2 1 240px">Invio al Sistema Tessera Sanitaria<select id="p-opp">'+options([["no","Il paziente non si oppone"],["si","Il paziente si oppone all'invio"]],p.opp?"si":"no")+"</select></label></div>"+
+      field("Email (facoltativa)","p-email",p.email||"",'type="email" autocomplete="off" autocapitalize="off"')+'<h3>Indirizzo</h3><div class="row">'+field("Comune","p-citta",p.citta,'autocomplete="off"')+'<div style="flex:0 1 130px">'+field("Provincia","p-prov",p.prov,'maxlength="2"')+'</div></div><div id="sug"></div><div id="cityh" class="hint"></div><div class="row"><div style="flex:3 1 220px">'+field("Via o piazza","p-via",p.via,'autocomplete="off"')+'</div><div style="flex:0 1 130px">'+field("Civico","p-civ",p.civ||"",'autocomplete="off"')+'</div></div><div id="sugv"></div><div id="sugc"></div><div id="viah" class="hint"></div>'+
+      '<h3>Fatturazione</h3><div class="row">'+field("Tariffa a seduta € (contributo escluso)","p-tar",eur(p.tariffa),'inputmode="decimal"')+'<label style="flex:2 1 240px">Invio al Sistema Tessera Sanitaria<select id="p-opp">'+options([["no","Il paziente non si oppone"],["si","Il paziente si oppone all'invio"]],p.opp?"si":"no")+"</select></label></div>"+
       '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="psave">Salva</button><button data-a="pcancel">Indietro</button></p>'+
       (old?'<div class="end">'+(p.nv?'<button class="q" data-a="pback" data-id="'+p.id+'">Riattiva paziente</button>':'<button class="q" data-a="pstop" data-id="'+p.id+'">Non viene più</button>')+(hasInv(S,p.id)?"":'<button class="q red" data-a="pdel" data-id="'+p.id+'">Elimina paziente</button>')+"</div>":"")+
       '<p class="st" style="font-size:13px;margin:16px 0 0">Vie e civici: archivio ANNCSU (Agenzia delle Entrate e Istat, CC BY 4.0), gennaio 2025, solo Abruzzo e Molise.</p></div>';cityHint();viaHint();if(comune(p.citta,p.prov).length)$("p-prov").readOnly=true;cfLive();return}
@@ -420,8 +423,8 @@ function valid(d){
   function str(o,k){return k.split(" ").every(function(x){return typeof o[x]==="string"})}
   function int(n){return Number.isInteger(n)&&n>=0}
   function id(x){return typeof x==="string"&&/^[A-Za-z0-9_-]+$/.test(x)}
-  function sett(t){return!!t&&str(t,"nome righe dicitura")&&int(t.soglia)&&int(t.bollo)}
-  function person(p){return!!p&&id(p.id)&&str(p,"cognome nome sig via citta prov cf")&&(p.civ===undefined||typeof p.civ==="string")&&int(p.tariffa)}
+  function sett(t){return!!t&&str(t,"nome righe dicitura")&&int(t.soglia)&&int(t.bollo)&&(t.cassa===undefined||int(t.cassa))}
+  function person(p){return!!p&&id(p.id)&&str(p,"cognome nome sig via citta prov cf")&&(p.civ===undefined||typeof p.civ==="string")&&(p.email===undefined||typeof p.email==="string")&&int(p.tariffa)}
   function ap(a){return!!a&&id(a.id)&&(a.pid===""||id(a.pid))&&str(a,"nome st inv serie")&&/^\d{4}-\d{2}-\d{2}$/.test(a.date)&&/^\d{2}:\d{2}$/.test(a.ora)&&int(a.min)}
   try{return sett(d.st)&&(d.app===undefined||d.app.every(ap))&&d.P.every(person)&&d.inv.every(function(i){return id(i.id)&&id(i.pid)&&int(i.n)&&/^\d{4}-\d{2}-\d{2}$/.test(i.date)&&person(i.who)&&str(i,"pay")&&(!i.st||sett(i.st))&&i.rows.length>0&&i.rows.every(function(r){return str(r,"desc")&&int(r.qty)&&int(r.price)})})}catch(e){return false}}
 function readBackup(file){var r=new FileReader();pending=null;
@@ -440,7 +443,7 @@ function emit(print){var d=draft,v;
   if(w.length&&d.ok!==sign){d.ok=sign;return say("Attenzione: "+w.join("; ")+". Se è giusto così, premi di nuovo.")}
   tx(function(data){v=data.inv.filter(function(x){return x.id===d.id})[0];if(v)return;
     var err=problems();if(err)throw new Error(err);var p=pat(d.pid);if(!p)throw new Error("Paziente non trovato.");if(p.nv)throw new Error("Questo paziente è segnato come «non viene più»: riattivalo da Pazienti.");
-    v={id:d.id,n:numOf(d),date:d.date,pid:p.id,who:copy(p),st:copy(data.st),rows:d.rows.map(function(r){return{desc:r.desc,qty:r.qty,price:r.price}}),pay:d.pay,void:false};
+    v={id:d.id,n:numOf(d),date:d.date,pid:p.id,who:copy(p),st:newSt(d.date,data.st),rows:d.rows.map(function(r){return{desc:r.desc,qty:r.qty,price:r.price}}),pay:d.pay,void:false};
     data.app.forEach(function(q){if(d.app.indexOf(q.id)<0)return;if(billed(q,data))throw new Error("La seduta del "+iso2it(q.date)+" è già stata fatturata.");q.inv=v.id});
     data.inv.push(v)})
   .then(function(){d.done=v;render();var s=store(v);
@@ -573,8 +576,9 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="pback")setNv(id,false)
   else if(a==="pnewf"){tab="paz";editing="new";newId="p"+Date.now();forInv=true;render()}
   else if(a==="pcancel"){editing=null;if(reg)tab="ag";else if(forInv)tab="nuova";reg="";forInv=false;render()}
-  else if(a==="psave"){var n={sig:val("p-sig"),cognome:val("p-cognome"),nome:val("p-nome"),via:val("p-via"),civ:civNorm(val("p-civ")),citta:val("p-citta"),prov:val("p-prov").toUpperCase(),cf:val("p-cf").toUpperCase().replace(/\s/g,""),tariffa:cents(val("p-tar")),opp:val("p-opp")==="si",fg:val("p-fg"),fgn:val("p-fg")?val("p-fgn"):""};
+  else if(a==="psave"){var n={sig:val("p-sig"),cognome:val("p-cognome"),nome:val("p-nome"),via:val("p-via"),civ:civNorm(val("p-civ")),citta:val("p-citta"),prov:val("p-prov").toUpperCase(),cf:val("p-cf").toUpperCase().replace(/\s/g,""),tariffa:cents(val("p-tar")),opp:val("p-opp")==="si",fg:val("p-fg"),fgn:val("p-fg")?val("p-fgn"):"",email:val("p-email")};
     if(n.fg&&!n.fgn)return say("Scrivi il nome del figlio o della figlia.");
+    if(n.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n.email))return say("L'email non sembra giusta: controllala o lascia il campo vuoto.");
     if(!n.cognome||!n.nome||!n.via||!n.civ||!n.citta||!n.prov)return say("Compila nome, cognome e indirizzo (civico: snc se non c'è).");
     var rep=cfReport(n.cf,n.cognome,n.nome,n.sig);if(rep.err)return say(rep.err);
     if(isNaN(n.tariffa))return say("La tariffa non è valida: scrivila come 60,00.");
@@ -593,7 +597,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="share")share(flt.y)
   else if(a==="pack")offer("Commercialista "+flt.y+".zip",zip([{name:"Riepilogo fatture "+flt.y+".pdf",data:summary(flt.y)}].concat(S.inv.filter(function(x){return yearOf(x)===flt.y&&!x.void}).map(function(x){return{name:"Fatture/"+pdfName(x),data:pdf(x)}}))))
   else if(a==="csv"){var q=function(s){s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-    var rows=[["Numero","Data","Intestatario","Per figlio/a","Codice fiscale","Imponibile","Contributo 2%","Bollo","Totale","Pagamento","Opposizione TS","Stato"]].concat(S.inv.filter(function(x){return yearOf(x)===flt.y}).sort(function(a,b){return a.n-b.n}).map(function(x){var c=calc(x.rows,stOf(x));return[x.n,iso2it(x.date),full(x.who),x.who.fgn||"",x.who.cf,eur(c.net),eur(c.cp),eur(c.bollo),eur(c.total),x.pay||"Non pagata",x.who.opp?"SI":"NO",x.void?"Annullata":"Valida"]}));
+    var rows=[["Numero","Data","Intestatario","Per figlio/a","Codice fiscale","Imponibile","Contributo cassa","Bollo","Totale","Pagamento","Opposizione TS","Stato"]].concat(S.inv.filter(function(x){return yearOf(x)===flt.y}).sort(function(a,b){return a.n-b.n}).map(function(x){var c=calc(x.rows,stOf(x));return[x.n,iso2it(x.date),full(x.who),x.who.fgn||"",x.who.cf,eur(c.net),eur(c.cp),eur(c.bollo),eur(c.total),x.pay||"Non pagata",x.who.opp?"SI":"NO",x.void?"Annullata":"Valida"]}));
     offer("Riepilogo fatture "+flt.y+".csv","﻿"+rows.map(function(r){return r.map(q).join(";")}).join("\r\n"))}
   else if(a==="bsave")offer("Copia fatture "+today()+".json",JSON.stringify(S))
   else if(a==="brestore"){if(!pending)return;var next=pending;
