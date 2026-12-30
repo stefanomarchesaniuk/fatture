@@ -362,7 +362,7 @@ function vNew(){
 /* una fattura già emessa, con tutte le azioni possibili */
 function sheet(i,intro){var c=calc(i.rows,stOf(i)),nuova=tab==="nuova";
   return'<div class="cols"><div>'+(nuova?"":'<p style="margin:0 0 8px"><button class="q" data-a="iback">‹ '+(openFrom==="ag"?"Agenda":"Archivio")+"</button></p>")+'<div class="card">'+(intro||"")+'<div class="head"><h2>Fattura n. '+i.n+"</h2>"+(i.void?'<span class="tag no">Annullata</span>':"")+"</div><dl><dt>Paziente</dt><dd><b>"+esc(name(i.who))+"</b></dd><dt>Data</dt><dd>"+iso2it(i.date)+"</dd><dt>Totale</dt><dd>"+eur(c.total)+" €</dd>"+(i.void?"":"<dt>Pagamento</dt><dd>"+paySel(i)+"</dd>")+'</dl><p class="bar"><button class="go" data-a="print" data-id="'+i.id+'">Stampa</button><button data-a="pdf" data-id="'+i.id+'">PDF</button>'+(nuova?'<button data-a="again">Nuova fattura</button><button data-tab="ag">Torna all\'agenda</button>':"")+'</p><div id="msg" class="msg"></div><div class="end">'+
-    (i.void?'<button class="q" data-a="unvoid" data-id="'+i.id+'">Ripristina fattura</button>':'<button class="q red" data-a="void" data-id="'+i.id+'">Annulla fattura</button>')+'</div></div></div><div class="side">'+paper(i)+"</div></div>"}
+    (i.void?'<button class="q" data-a="unvoid" data-id="'+i.id+'">Ripristina fattura</button>':'<button class="q" data-a="redo" data-id="'+i.id+'">Annulla e rifai</button><button class="q red" data-a="void" data-id="'+i.id+'">Annulla fattura</button>')+'</div></div></div><div class="side">'+paper(i)+"</div></div>"}
 /* sedute in agenda non ancora fatturate del paziente scelto */
 function sedute(d){var L=d.pid?toBill(d.pid):[];d.app=d.app.filter(function(id){return L.some(function(a){return a.id===id})});
   return L.length?'<div><p class="hint" style="margin:0 0 6px">Sedute in agenda da fatturare: spunta quelle comprese in questa fattura.</p>'+L.map(function(a){return'<label class="chk"><input type="checkbox" data-sed="'+a.id+'"'+(d.app.indexOf(a.id)>=0?" checked":"")+">"+iso2it(a.date)+"</label>"}).join("")+"</div>":""}
@@ -416,7 +416,7 @@ function vComm(){if(!flt.y)flt.y=today().slice(0,4);
   var L=S.inv.filter(function(i){return yearOf(i)===flt.y}),v=L.filter(function(i){return!i.void}),
     tot=v.reduce(function(a,i){return a+calc(i.rows,stOf(i)).total},0),unp=v.filter(function(i){return!i.pay}).length,opp=v.filter(function(i){return i.who.opp}).length;
   $("main").innerHTML='<div class="card"><h2>Per la commercialista</h2><p class="hint">Tutte le fatture dell\'anno e un riepilogo.</p>'+filters(false)+"<p>"+v.length+(v.length===1?" fattura":" fatture")+", totale <b>"+eur(tot)+" €</b><br>"+unp+(unp===1?" non ancora pagata<br>":" non ancora pagate<br>")+opp+' con opposizione all\'invio al Sistema Tessera Sanitaria</p><p class="bar">'+(canShare()?'<button class="go" data-a="share">Invia con Mail</button> ':"")+'<button data-a="pack">Scarica fatture e riepilogo (ZIP)</button><button data-a="csv">Riepilogo per Excel</button></p><div id="msg" class="msg"></div></div>'}
-function vSet(){$("main").innerHTML='<div class="card"><h2>Impostazioni dello studio</h2><p class="hint">Le modifiche valgono per le nuove fatture: quelle già emesse restano come sono.</p>'+field("Nome","s-nome",S.st.nome)+'<label>Righe dell\'intestazione<textarea id="s-righe" rows="5">'+esc(S.st.righe)+'</textarea></label><label>Dicitura in fondo<textarea id="s-dic" rows="3">'+esc(S.st.dicitura)+'</textarea></label><div class="row">'+field("Bollo se l'importo supera €","s-soglia",eur(S.st.soglia))+field("Importo bollo €","s-bollo",eur(S.st.bollo))+'</div><div id="msg" class="msg"></div><button class="go" data-a="ssave">Salva</button></div><div class="card"><h2>Copia di sicurezza</h2><p class="hint">Scarica un file con pazienti, fatture e impostazioni. Contiene dati personali: conservalo in un posto sicuro.</p><p><button class="go" data-a="bsave">Scarica copia</button></p><label>Ripristina da una copia<input type="file" id="bfile" accept=".json,application/json"></label><div id="bmsg" class="msg"></div>'+(pending?'<button data-a="brestore">Conferma: sostituisci tutto con '+pending.inv.length+" fatture e "+pending.P.length+" pazienti</button>":"")+'</div><div class="card"><h2>Dropbox</h2><p class="hint">Scollegandolo, su questo dispositivo l\'app non si apre finché non lo ricolleghi. I dati restano su Dropbox.</p><button data-a="unlink">Scollega da questo dispositivo</button></div>'}
+function vSet(){$("main").innerHTML='<div class="card"><h2>Impostazioni dello studio</h2><p class="hint">Le modifiche valgono per le nuove fatture: quelle già emesse restano come sono.</p>'+field("Nome","s-nome",S.st.nome)+'<label>Righe dell\'intestazione<textarea id="s-righe" rows="5">'+esc(S.st.righe)+'</textarea></label><label>Dicitura in fondo<textarea id="s-dic" rows="3">'+esc(S.st.dicitura)+'</textarea></label><div class="row">'+field("Bollo se l'importo supera €","s-soglia",eur(S.st.soglia))+field("Importo bollo €","s-bollo",eur(S.st.bollo))+'</div><div id="msg" class="msg"></div><button class="go" data-a="ssave">Salva</button></div>'+(canWipe()?'<div class="card"><h2>Dati di prova</h2><p class="hint">Cancella pazienti, fatture e appuntamenti; prima ne salva una copia in Dropbox. Questo tasto sparisce il 1° gennaio 2027.</p><button class="q red" data-a="wipe">Azzera i dati di prova</button></div>':"")+'<div class="card"><h2>Copia di sicurezza</h2><p class="hint">Scarica un file con pazienti, fatture e impostazioni. Contiene dati personali: conservalo in un posto sicuro.</p><p><button class="go" data-a="bsave">Scarica copia</button></p><label>Ripristina da una copia<input type="file" id="bfile" accept=".json,application/json"></label><div id="bmsg" class="msg"></div>'+(pending?'<button data-a="brestore">Conferma: sostituisci tutto con '+pending.inv.length+" fatture e "+pending.P.length+" pazienti</button>":"")+'</div><div class="card"><h2>Dropbox</h2><p class="hint">Scollegandolo, su questo dispositivo l\'app non si apre finché non lo ricolleghi. I dati restano su Dropbox.</p><button data-a="unlink">Scollega da questo dispositivo</button></div>'}
 /* ---------- copia di sicurezza ---------- */
 var pending=null;
 function valid(d){
@@ -526,6 +526,21 @@ function setSt(id,v){tx(function(data){var a=data.app.filter(function(q){return 
 function billApp(ids){var L=S.app.filter(function(a){return ids.indexOf(a.id)>=0}),p=L[0]&&pat(L[0].pid);if(!p)return;
   if(p.nv)return say("Questo paziente è segnato come «non viene più»: riattivalo da Pazienti.");
   draft=newDraft();draft.pid=p.id;draft.app=ids;draft.rows[0].price=p.tariffa;draft.rows[0].qty=L.length;tab="nuova";render()}
+/* annulla la fattura e prepara la nuova con gli stessi dati; le sedute collegate passano alla bozza */
+function redo(id){var v;tx(function(data){v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");v.void=true})
+  .then(function(){var d=newDraft();d.pid=v.pid;d.pay=v.pay;d.rows=copy(v.rows);
+    d.app=S.app.filter(function(a){return a.inv===v.id}).map(function(a){return a.id});
+    /* stessa data, se i numeri restano in ordine; altrimenti quella di oggi */
+    if(!outOfOrder(v.date,nextNo(v.date))){d.date=v.date;d.auto=false}
+    draft=d;openI=null;payEdit=null;editing=null;tab="nuova";render();window.scrollTo(0,0);
+    if(!problems())say("Fattura n. "+v.n+" annullata. Correggi questa e premi Emetti.",1);
+    return store(v)}).catch(function(e){render();problem(e)})}
+/* azzeramento dei dati di prova: il tasto esiste solo fino al 31/12/2026 */
+function canWipe(){return today()<"2027-01-01"}
+function wipe(){
+  fetchData().then(function(f){return DB.write("/Copie/prima dell'azzeramento "+Date.now()+".json",f.text,"add")})
+  .then(function(){return tx(function(data){data.P=[];data.inv=[];data.app=[]})})
+  .then(function(){draft=null;editing=null;aEd=null;openI=null;pending=null;flt={y:"",p:"",m:"",u:""};render();say("Dati di prova cancellati.",1)}).catch(problem)}
 function changeInvoice(id,change,after){var v;tx(function(data){v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");change(v)})
   .then(function(){if(draft&&draft.done&&draft.done.id===id)draft.done=v;payEdit=null;editing=null;render();if(after)say(after,1);return store(v)}).catch(function(e){render();problem(e)})}
 document.addEventListener("click",function(e){var b=e.target.closest("button");endPrint();
@@ -560,6 +575,10 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="iopen"){openFrom=tab;openI=id;tab="arch";payEdit=null;render();window.scrollTo(0,0)}
   else if(a==="iback"){openI=null;payEdit=null;tab=openFrom;render()}
   else if(a==="void"){if(sure(b,"Conferma: annulla la fattura","La fattura resta in archivio con la scritta ANNULLATA e le sue sedute tornano da fatturare. Se serve, si può ripristinare. Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=true},"Fattura annullata.")}
+  else if(a==="redo"){var rp=pat(i.pid);if(!rp||rp.nv)return say("Per rifarla il paziente deve essere tra quelli attivi: riattivalo da Pazienti.");
+    if(sure(b,"Conferma: annulla e rifai","Questa fattura resta in archivio come ANNULLATA e si apre una nuova fattura già compilata, con un nuovo numero. Premi di nuovo per confermare."))redo(i.id)}
+  else if(a==="wipe"){if(!canWipe())return render();
+    if(sure(b,"Conferma: cancella tutto","Cancella tutti i pazienti, le fatture e gli appuntamenti. L'intestazione resta. Premi di nuovo per confermare."))wipe()}
   else if(a==="unvoid"){if(i.date>today())return say("Questa fattura ha una data futura: non si può ripristinare.");
     if(sure(b,"Conferma: ripristina",restoreNote(i)+"Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=false},"Fattura ripristinata.")}
   else if(a==="pnew"){editing="new";newId="p"+Date.now();render()}
