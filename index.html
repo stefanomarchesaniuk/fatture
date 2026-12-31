@@ -31,6 +31,8 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;str
 #nav2 button.on{color:var(--acc);background:var(--tint);font-weight:600}
 @media(max-width:640px){#nav button{font-size:17px;padding:9px 6px}#nav2 button{flex:1 1 0;flex-direction:column;font-size:12px;padding:3px 0;margin:0;min-height:50px}#nav2 svg{margin:0 0 1px}#nav2 button.on{font-weight:500}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+.row>.voce{flex:3 1 230px}@media(max-width:640px){.row>.voce{flex:1 1 80%}}
+.head.fissa{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);margin:-18px -18px 14px;padding:10px 18px;border-radius:10px 10px 0 0;flex-wrap:nowrap}.fissa h2{min-width:0}button.chiudi{flex:0 0 auto;font-weight:600;border-color:var(--acc)}
 h2{font-size:22px;line-height:1.25;margin:0 0 14px}
 h3{font-size:17px;margin:22px 0 10px}
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}.head h2{margin:4px 12px 4px 0}
@@ -339,6 +341,11 @@ function sure(b,ask,why){if(armed&&armed.b===b){armed=null;return true}armed={b:
 function render(){armed=null;
   $("nav").innerHTML=tabs(TABS);$("nav2").innerHTML=tabs(TABS2);
   ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]()}
+/* prestazioni ricorrenti: [singolare, plurale] */
+var VOCI=[["Seduta psicoterapeutica individuale","Sedute psicoterapeutiche individuali"],["Somministrazione, scoring e interpretazione test"],["Colloquio di restituzione"]];
+function voce(t){for(var i=0;i<VOCI.length;i++)if(VOCI[i].indexOf(t)>=0)return i;return-1}
+function scelta(r){var v=voce(r.desc);return r.custom||(r.desc&&v<0)?"x":v<0?"":String(v)}
+function descField(r,k){var s=scelta(r);return'<label>Prestazione<select id="r-sel-'+k+'">'+options([["","Scegli la prestazione…"]].concat(VOCI.map(function(v,i){return[String(i),v[0]]}),[["x","Altro: la scrivo io"]]),s)+"</select></label>"+(s==="x"?field("Descrizione","r-desc-"+k,r.desc):"")}
 function newDraft(){return{pid:"",auto:true,num:null,app:[],date:today(),id:"i"+Date.now(),rows:[{desc:"Seduta psicoterapeutica individuale",qty:1,price:0}],pay:"Bonifico",done:null}}
 function field(l,id,v,extra){return"<label>"+l+'<input id="'+id+'" value="'+esc(v)+'" '+(extra||"")+"></label>"}
 function options(list,v){return list.map(function(o){return'<option value="'+esc(o[0])+'"'+(o[0]===v?" selected":"")+">"+esc(o[1])+"</option>"}).join("")}
@@ -355,7 +362,7 @@ function vNew(){
   $("main").innerHTML='<div class="cols"><div><div class="card"><h2>Nuova fattura</h2><label style="margin-bottom:4px">Paziente<select id="f-pid">'+options([["","Scegli il paziente…"]].concat(attivi().map(function(p){return[p.id,name(p)]})),d.pid)+'</select></label><p style="margin:0 0 10px"><button class="q" data-a="pnewf">+ Registra un nuovo paziente</button></p>'+avvBox(pat(d.pid))+sedute(d)+
     '<div class="row">'+field("Data (gg/mm/aaaa)","f-date",d.rawDate!=null?d.rawDate:iso2it(d.date),'inputmode="numeric"')+
     (d.num!=null?'<div>'+field("Numero della fattura","f-num",d.num,'inputmode="numeric"')+'<p class="hint">Numero normale: <span id="nn"></span> <button class="pen" data-a="numcancel">Usa questo</button></p></div>':'<div><label style="margin:0">Numero della fattura</label><p style="margin:11px 0"><b id="nn" style="font-size:19px"></b> <button class="pen" data-a="numedit" title="Cambia il numero" aria-label="Cambia il numero">✎</button></p></div>')+"</div>"+
-    d.rows.map(function(r,k){return'<div class="row"><div style="flex:3 1 230px">'+field("Prestazione","r-desc-"+k,r.desc)+'</div><div style="flex:1 1 80px">'+field("Quantità","r-qty-"+k,r.qty,'inputmode="numeric"')+'</div><div style="flex:1 1 100px">'+field("Tariffa €","r-price-"+k,r.raw!=null?r.raw:(r.price?eur(r.price):""),'inputmode="decimal"')+"</div></div>"}).join("")+
+    d.rows.map(function(r,k){return'<div class="row"><div class="voce">'+descField(r,k)+'</div><div style="flex:1 1 80px">'+field("Quantità","r-qty-"+k,r.qty,'inputmode="numeric"')+'</div><div style="flex:1 1 100px">'+field("Tariffa €","r-price-"+k,r.raw!=null?r.raw:(r.price?eur(r.price):""),'inputmode="decimal"')+"</div></div>"}).join("")+
     '<p style="margin:0 0 12px"><button class="q" data-a="addrow">+ Aggiungi una riga</button>'+(d.rows.length>1?'<button class="q" data-a="delrow">Togli l\'ultima riga</button>':"")+"</p>"+
     '<label>Pagamento<select id="f-pay">'+options(PAY,d.pay)+'</select></label><div class="tot"><span>Totale <span id="tb" class="st"></span></span><b id="tot"></b></div><div id="msg" class="msg"></div><p class="bar"><button class="go" id="emitp" data-a="emitp">Emetti e stampa</button><button id="emit" data-a="emit">Emetti soltanto</button></p></div></div><div id="prev" class="side"></div></div>';
   preview()}
@@ -383,7 +390,9 @@ function problems(){var d=draft;
   if(taken(d.date.slice(0,4),n))return"Il numero "+n+" è già usato nel "+d.date.slice(0,4)+".";
   if(n===nextNo(d.date)&&(o=outOfOrder(d.date,n)))return"La data è precedente alla fattura n. "+o.n+" ("+iso2it(o.date)+"): i numeri devono seguire le date.";
   if(d.rows.some(function(r){return!r.desc||!(r.qty>0)||!(r.price>0)}))return"Completa prestazione, numero e tariffa.";return""}
-function preview(){var d=draft,p=pat(d.pid),err=problems();
+function preview(){var d=draft,p=pat(d.pid);
+  d.rows.forEach(function(r){var v=voce(r.desc);if(!r.custom&&v>=0&&VOCI[v][1])r.desc=VOCI[v][r.qty>1?1:0]});
+  var err=problems();
   $("emit").disabled=$("emitp").disabled=!!err;say(err);if(!d.pid)$("msg").className="msg info";var st=newSt(d.date||today(),S.st),c=calc(d.rows,st);$("tot").textContent=eur(c.total)+" €";$("tb").textContent=c.bollo?"(con bollo di "+eur(c.bollo)+" €)":"";$("nn").textContent=nextNo(d.date||today());
   $("prev").innerHTML=p&&d.date?paper({n:numOf(d),date:d.date,who:p,rows:d.rows,pay:d.pay,st:st}):'<div class="card st">Qui compare l\'anteprima della fattura.</div>'}
 function filtered(){return S.inv.filter(function(i){return(!flt.y||yearOf(i)===flt.y)&&(!flt.p||i.pid===flt.p)&&(!flt.m||i.date.slice(5,7)===flt.m)&&(!flt.u||(!i.pay&&!i.void))}).sort(function(a,b){return b.date.localeCompare(a.date)||b.n-a.n})}
@@ -397,7 +406,7 @@ function vArch(){var one=openI&&S.inv.filter(function(i){return i.id===openI})[0
     (L.length?'<table><tr><th>N.</th><th>Data</th><th>Paziente</th><th class="r">Totale</th><th>Pagamento</th><th></th></tr>'+L.map(function(i){return'<tr data-a="iopen" data-id="'+i.id+'"'+(i.void?' class="void"':"")+'><td class="nw">'+i.n+'</td><td class="nw">'+iso2it(i.date)+'</td><td class="n"><button class="name" data-a="iopen" data-id="'+i.id+'">'+esc(name(i.who))+'</button></td><td class="r">'+eur(calc(i.rows,stOf(i)).total)+" €</td><td>"+(i.void?'<span class="tag no">Annullata</span>':i.pay?'<span class="tag">'+esc(i.pay)+"</span>":paySel(i))+'</td><td><button class="q" data-a="print" data-id="'+i.id+'">Stampa</button></td></tr>'}).join("")+"</table>":'<p class="st">Nessuna fattura con questi filtri.</p>')+"</div>"}
 function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
   if(editing){var old=p;p=p||{sig:"Sig.ra",cognome:"",nome:"",via:"",citta:"",prov:"",cf:"",tariffa:6000,opp:false};
-    $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>'+(old?esc(name(old)):"Nuovo paziente")+"</h2>"+avvBox(p)+(reg?'<p class="hint">Dopo il salvataggio gli appuntamenti di «'+esc(reg)+"» passano a questo paziente.</p>":"")+(p.nv?'<p class="hint bad">Non viene più'+(due(p.id)?", ha ancora "+eur(due(p.id))+" € da incassare":"")+".</p>":"")+
+    $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><div class="head fissa"><h2>'+(old?esc(name(old)):"Nuovo paziente")+'</h2><button class="chiudi" data-a="pcancel">✕ Chiudi</button></div>'+avvBox(p)+(reg?'<p class="hint">Dopo il salvataggio gli appuntamenti di «'+esc(reg)+"» passano a questo paziente.</p>":"")+(p.nv?'<p class="hint bad">Non viene più'+(due(p.id)?", ha ancora "+eur(due(p.id))+" € da incassare":"")+".</p>":"")+
       '<div class="row"><label style="flex:0 1 110px">Titolo<select id="p-sig">'+options([["Sig.ra","Sig.ra"],["Sig.","Sig."]],p.sig)+"</select></label>"+field("Cognome","p-cognome",p.cognome,'autocomplete="off"')+field("Nome","p-nome",p.nome,'autocomplete="off"')+"</div>"+
       field("Codice fiscale","p-cf",p.cf,'maxlength="16" autocomplete="off" autocapitalize="characters"')+'<div id="cfh" class="hint"></div>'+
       '<div class="row"><label>La seduta è per un figlio?<select id="p-fg">'+options([["","No, è per chi riceve la fattura"],["M","Sì, per il figlio"],["F","Sì, per la figlia"]],p.fg||"")+'</select></label><div id="fgbox"'+(p.fg?"":" hidden")+">"+field("Nome del figlio o della figlia (anche cognome, se diverso)","p-fgn",p.fgn||"")+'</div></div><p class="hint" id="fgh"'+(p.fg?"":" hidden")+">Sopra vanno i dati del genitore che riceve la fattura.</p>"+
@@ -405,11 +414,19 @@ function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
       '<h3>Fatturazione</h3><div class="row">'+field("Tariffa a seduta € (contributo escluso)","p-tar",eur(p.tariffa),'inputmode="decimal"')+'<label style="flex:2 1 240px">Invio al Sistema Tessera Sanitaria<select id="p-opp">'+options([["no","Il paziente non si oppone"],["si","Il paziente si oppone all'invio"]],p.opp?"si":"no")+"</select></label></div>"+
       '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="psave">Salva</button><button data-a="pcancel">Indietro</button></p>'+
       (old?'<div class="end">'+(p.nv?'<button class="q" data-a="pback" data-id="'+p.id+'">Riattiva paziente</button>':'<button class="q" data-a="pstop" data-id="'+p.id+'">Non viene più</button>')+(hasInv(S,p.id)?"":'<button class="q red" data-a="pdel" data-id="'+p.id+'">Elimina paziente</button>')+"</div>":"")+
-      '<p class="st" style="font-size:13px;margin:16px 0 0">Vie e civici: archivio ANNCSU (Agenzia delle Entrate e Istat, CC BY 4.0), gennaio 2025, solo Abruzzo e Molise.</p></div>';cityHint();viaHint();if(comune(p.citta,p.prov).length)$("p-prov").readOnly=true;cfLive();return}
+      '<p class="st" style="font-size:13px;margin:16px 0 0">Vie e civici: archivio ANNCSU (Agenzia delle Entrate e Istat, CC BY 4.0), gennaio 2025, solo Abruzzo e Molise.</p></div>';cityHint();viaHint();if(comune(p.citta,p.prov).length)$("p-prov").readOnly=true;cfLive();aperta=scheda();return}
   var vis=[],via=[];sorted().forEach(function(q){(q.nv&&!due(q.id)?via:vis).push(q)});
   $("main").innerHTML='<div class="card"><div class="head"><h2>Pazienti</h2><button class="go" data-a="pnew">Nuovo paziente</button></div>'+(S.P.length?'<label>Cerca per nome o codice fiscale<input id="q" type="search" autocomplete="off"></label>':'<p class="st">Ancora nessun paziente: registra il primo.</p>')+'<div id="msg" class="msg"></div>'+(vis.length?patTable("pt",vis):"")+
     (via.length?'<details id="nv"'+(nvOpen?" open":"")+'><summary>Non vengono più ('+via.length+')</summary>'+patTable("pv",via)+"</details>":"")+"</div>"}
-var nvOpen=false,reg="",forInv=false;
+var nvOpen=false,reg="",forInv=false,aperta="",giu=null;
+/* per non perdere le modifiche chiudendo la scheda per sbaglio */
+function scheda(){return[].slice.call($("main").querySelectorAll("input,select")).map(function(x){return x.value}).join("|")}
+function chiudiScheda(){editing=null;if(reg)tab="ag";else if(forInv)tab="nuova";reg="";forInv=false;render()}
+function fuori(t){return t===document.body||t===document.documentElement||t.id==="main"||!!(t.classList&&t.classList.contains("wrap"))}
+document.addEventListener("mousedown",function(e){giu=e.target});
+document.addEventListener("click",function(e){if(tab!=="paz"||!editing||busy||!fuori(e.target)||(giu&&!fuori(giu)))return;
+  if(scheda()===aperta)chiudiScheda();else if(!armed)sure($("main").querySelector("button.chiudi"),"Chiudi senza salvare?","Hai modifiche non salvate.")});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&tab==="paz"&&editing&&!busy&&scheda()===aperta)chiudiScheda()});
 function hasInv(d,id){return d.inv.some(function(i){return i.pid===id})}
 function later(id){return S.app.filter(function(a){return a.pid===id&&!isPast(a)}).length}
 function patTable(id,list){return'<table id="'+id+'"><tr><th>Nome</th><th>Codice fiscale</th><th class="r">Tariffa</th><th></th></tr>'+list.map(function(p){var x=p.nv?due(p.id):0;
@@ -596,7 +613,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
       data.P=data.P.filter(function(q){return q.id!==id});data.app=data.app.filter(function(q){return q.pid!==id})}).then(function(){editing=null;render();say("Paziente eliminato.",1)}).catch(problem)}
   else if(a==="pback")setNv(id,false)
   else if(a==="pnewf"){tab="paz";editing="new";newId="p"+Date.now();forInv=true;render()}
-  else if(a==="pcancel"){editing=null;if(reg)tab="ag";else if(forInv)tab="nuova";reg="";forInv=false;render()}
+  else if(a==="pcancel"){if(scheda()===aperta||sure(b,"Chiudi senza salvare?","Hai modifiche non salvate. Premi di nuovo per chiudere senza salvarle."))chiudiScheda()}
   else if(a==="psave"){var n={sig:val("p-sig"),cognome:val("p-cognome"),nome:val("p-nome"),via:val("p-via"),civ:civNorm(val("p-civ")),citta:val("p-citta"),prov:val("p-prov").toUpperCase(),cf:val("p-cf").toUpperCase().replace(/\s/g,""),tariffa:cents(val("p-tar")),opp:val("p-opp")==="si",fg:val("p-fg"),fgn:val("p-fg")?val("p-fgn"):"",email:val("p-email"),avviso:val("p-avv")};
     if(n.fg&&!n.fgn)return say("Scrivi il nome del figlio o della figlia.");
     if(n.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n.email))return say("L'email non sembra giusta: controllala o lascia il campo vuoto.");
@@ -642,6 +659,8 @@ function onInput(e){var t=e.target,id=t.id||"",m;
   else if(id==="f-date"){draft.auto=false;draft.rawDate=t.value;draft.date=it2iso(t.value)}
   else if(id==="f-num")draft.num=t.value.trim()
   else if(id==="f-pay")draft.pay=t.value;
+  else if((m=/^r-sel-(\d+)$/.exec(id))){var row=draft.rows[m[1]],c=t.value;if(c===scelta(row))return;row.custom=c==="x";row.desc=c===""||c==="x"?"":VOCI[c][0];
+    var who=pat(draft.pid);if(c==="0"&&!row.price&&who){row.price=who.tariffa;row.raw=null}render();if(c==="x")$("r-desc-"+m[1]).focus();return}
   else if((m=/^r-(desc|qty|price)-(\d+)$/.exec(id))){var r=draft.rows[m[2]];if(m[1]==="desc")r.desc=t.value;else if(m[1]==="qty")r.qty=parseInt(t.value,10)||0;else{r.price=cents(t.value)||0;r.raw=t.value}}
   else return;preview()}
 document.addEventListener("input",onInput);
