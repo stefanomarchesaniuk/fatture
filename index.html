@@ -30,6 +30,7 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;str
 #nav2 svg{margin-right:7px}
 #nav2 button.on{color:var(--acc);background:var(--tint);font-weight:600}
 @media(max-width:640px){#nav button{font-size:17px;padding:9px 6px}#nav2 button{flex:1 1 0;flex-direction:column;font-size:12px;padding:3px 0;margin:0;min-height:50px}#nav2 svg{margin:0 0 1px}#nav2 button.on{font-weight:500}}
+@media(max-width:400px){#nav2 button{font-size:10.5px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
 .row>.voce{flex:3 1 230px}@media(max-width:640px){.row>.voce{flex:1 1 80%}}
 #nuova-v{display:block;width:calc(100% - 24px);margin:12px auto}
@@ -115,7 +116,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2026-12-31.9";
+var VERSIONE="2026-12-31.10";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -379,7 +380,7 @@ function apriDaModulo(){var d=modulo.dati;tab="paz";editing="new";newId=modId="p
 function render(){armed=null;
   document.body.toggleAttribute("data-paziente",inModulo());
   if(inModulo())return vModulo();
-  $("nav").innerHTML=tabs(TABS);$("nav2").innerHTML=tabs(TABS2);
+  $("nav").innerHTML=tabs(TABS);$("nav2").innerHTML=tabs(TABS2)+'<button data-a="guida"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.700M12 17h.01"/></svg>Guida</button>';
   ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]()}
 /* prestazioni ricorrenti: [singolare, plurale] */
 var VOCI=[["Seduta psicoterapeutica individuale","Sedute psicoterapeutiche individuali"],["Somministrazione, scoring e interpretazione test"],["Colloquio di restituzione"]];
@@ -661,6 +662,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     if(sure(b,"Conferma: cancella tutto","Cancella tutti i pazienti, le fatture e gli appuntamenti. L'intestazione resta. Premi di nuovo per confermare."))wipe()}
   else if(a==="unvoid"){if(i.date>today())return say("Questa fattura ha una data futura: non si può ripristinare.");
     if(sure(b,"Conferma: ripristina",restoreNote(i)+"Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=false},"Fattura ripristinata.")}
+  else if(a==="guida")window.open("guida.pdf?v="+VERSIONE,"_blank")
   else if(a==="mnuovo"){if(modulo)return say("Prima completa o scarta i dati di "+full(modulo.dati)+".");editing=null;tieni({fase:"compila"});render();window.scrollTo(0,0)}
   else if(a==="mfatto")mFatto()
   else if(a==="mesci"){if(sure(b,"Tocca di nuovo per uscire","Quello che è stato scritto si perde.")){tieni(null);tab="paz";render()}}
