@@ -32,6 +32,8 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;str
 @media(max-width:640px){#nav button{font-size:17px;padding:9px 6px}#nav2 button{flex:1 1 0;flex-direction:column;font-size:12px;padding:3px 0;margin:0;min-height:50px}#nav2 svg{margin:0 0 1px}#nav2 button.on{font-weight:500}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
 .row>.voce{flex:3 1 230px}@media(max-width:640px){.row>.voce{flex:1 1 80%}}
+#nuova-v{display:block;width:calc(100% - 24px);margin:12px auto}
+@media print{#nuova-v{display:none}}
 .head.fissa{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);margin:-18px -18px 14px;padding:10px 18px;border-radius:10px 10px 0 0;flex-wrap:nowrap}.fissa h2{min-width:0}button.chiudi{flex:0 0 auto;font-weight:600;border-color:var(--acc)}
 h2{font-size:22px;line-height:1.25;margin:0 0 14px}
 h3{font-size:17px;margin:22px 0 10px}
@@ -110,6 +112,8 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script src="vie.js"></script>
 <script>
 "use strict";
+/* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
+var VERSIONE="2026-12-31.3";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -677,5 +681,17 @@ document.addEventListener("change",function(e){var t=e.target;
 /* tornando sull'app rilegge i dati, senza toccare un modulo aperto */
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&S&&!busy)refresh()});
 var newId="";
+/* chiede al sito, saltando la memoria del browser, se è uscita una versione più nuova */
+function controllaVersione(){if(!/^https?:$/.test(location.protocol)||$("nuova-v"))return;
+  fetch(location.pathname+"?controllo="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){
+    var m=/var VERSIONE="([^"]+)"/.exec(t);if(!m||m[1]===VERSIONE||$("nuova-v"))return;
+    var b=document.createElement("button");b.id="nuova-v";b.className="go";b.textContent="C'è una versione nuova: tocca per aggiornare";
+    b.onclick=function(){
+      if((editing||aEd||(draft&&draft.pid&&!draft.done))&&!b.dataset.ok){b.dataset.ok="1";b.textContent="Quello che non hai salvato si perde: tocca di nuovo";return}
+      b.disabled=true;fetch(location.pathname,{cache:"reload"}).then(function(){location.reload()},function(){b.disabled=false;b.textContent="Connessione assente: riprova"})};
+    document.body.insertBefore(b,document.body.firstChild)}).catch(function(){})}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)controllaVersione()});
+setInterval(controllaVersione,15*60*1000);
+controllaVersione();
 refresh();
 </script></body></html>
