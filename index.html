@@ -97,7 +97,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 #print{display:none}
 @page{size:A4;margin:0}
 @media print{body.stampa{background:#fff}body.stampa>*{display:none!important}body.stampa>#print{display:block!important}
-#print svg{display:block;width:100%;height:auto;border:0;border-radius:0}}
+#print svg{display:block;width:100%;height:auto;border:0;border-radius:0}#print svg+svg{break-before:page}}
 </style></head><body>
 <div class="wrap">
 <p id="top" role="status"></p>
@@ -114,7 +114,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2026-12-31.5";
+var VERSIONE="2026-12-31.6";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -294,21 +294,27 @@ function numW(s,size){var w=0;for(var i=0;i<s.length;i++)w+=/[0-9€]/.test(s[i]
 function makePdf(pages){
   function font(n){return"<< /Type /Font /Subtype /Type1 /BaseFont /"+n+" /Encoding /WinAnsiEncoding >>"}
   var objs=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids ["+pages.map(function(_,i){return(5+2*i)+" 0 R"}).join(" ")+"] /Count "+pages.length+" >>",font("Helvetica"),font("Helvetica-Bold")];
-  pages.forEach(function(items,i){var c=items.map(function(x){return x.mark?markPdf(x):"BT "+(x.b?"/F2":"/F1")+" "+x.s+" Tf "+(x.r?x.x-numW(x.t,x.s):x.x).toFixed(1)+" "+(842-x.y).toFixed(1)+" Td ("+win(x.t)+") Tj ET\n"}).join("");
+  pages.forEach(function(items,i){var c=items.map(function(x){return x.mark?markPdf(x):(x.red?"0.827 0.184 0.184 rg ":"")+"BT "+(x.b?"/F2":"/F1")+" "+x.s+" Tf "+(x.r?x.x-numW(x.t,x.s):x.x).toFixed(1)+" "+(842-x.y).toFixed(1)+" Td ("+win(x.t)+") Tj ET"+(x.red?" 0 g":"")+"\n"}).join("");
     objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+2*i)+" 0 R >>","<< /Length "+c.length+" >>\nstream\n"+c+"endstream")});
   var out="%PDF-1.4\n",off=[];objs.forEach(function(o,i){off.push(out.length);out+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
   var x=out.length;out+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n"+off.map(function(o){return("000000000"+o).slice(-10)+" 00000 n \n"}).join("")+"trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+x+"\n%%EOF";
   var b=new Uint8Array(out.length);for(var i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;return b}
 function pdf(inv){return makePdf([doc(inv)])}
 /* riepilogo annuale per la commercialista */
-function summary(year){var L=S.inv.filter(function(i){return yearOf(i)===year}).sort(function(a,b){return a.n-b.n}),pages=[],o,y,tot=0,n=0;
-  function t(x,y,s,b,size,r){o.push({x:x,y:y,t:s,b:b,s:size||9,r:r})}
+function summaryPages(year){var L=S.inv.filter(function(i){return yearOf(i)===year}).sort(function(a,b){return a.n-b.n}),pages=[],o,y,tot=0,n=0,da=0,nda=0;
+  function t(x,y,s,b,size,r,red){o.push({x:x,y:y,t:s,b:b,s:size||9,r:r,red:red})}
   function page(){o=[];pages.push(o);t(40,50,"Riepilogo fatture "+year+" - "+S.st.nome,1,13);
     t(40,80,"N.",1);t(70,80,"Data",1);t(130,80,"Intestatario",1);t(318,80,"Codice fiscale",1);t(440,80,"Totale",1);t(490,80,"Pagamento",1);y=98}
-  page();L.forEach(function(i){if(y>780)page();var tt=calc(i.rows,stOf(i)).total;if(!i.void){tot+=tt;n++}
-    t(40,y,String(i.n));t(70,y,iso2it(i.date));t(130,y,(full(i.who)+(i.who.opp?" *":"")).slice(0,34));t(318,y,i.who.cf);t(475,y,eur(tt)+" €",0,9,1);t(490,y,i.void?"ANNULLATA":i.pay||"Non pagata");y+=15});
-  if(y>760)page();t(40,y+12,n+" fatture valide, totale "+eur(tot)+" €",1,11);t(40,y+30,"* opposizione all'invio al Sistema Tessera Sanitaria");
-  return makePdf(pages)}
+  page();L.forEach(function(i){if(y>780)page();var tt=calc(i.rows,stOf(i)).total,red=!i.void&&!i.pay;if(!i.void){tot+=tt;n++}if(red){da+=tt;nda++}
+    function c(x,s,r){t(x,y,s,0,9,r,red)}
+    c(40,String(i.n));c(70,iso2it(i.date));c(130,(full(i.who)+(i.who.opp?" *":"")).slice(0,34));c(318,i.who.cf);c(475,eur(tt)+" €",1);c(490,i.void?"ANNULLATA":i.pay||"Non pagata");y+=15});
+  if(y>745)page();t(40,y+12,n+(n===1?" fattura valida":" fatture valide")+", totale "+eur(tot)+" €",1,11);
+  if(nda){y+=16;t(40,y+12,(nda===1?"1 fattura non pagata, ":nda+" fatture non pagate, ")+eur(da)+" € da incassare",1,11,0,1)}
+  t(40,y+30,"* opposizione all'invio al Sistema Tessera Sanitaria");
+  return pages}
+function summary(year){return makePdf(summaryPages(year))}
+function sheets(year,h){return summaryPages(year).map(function(items){return'<svg class="paper" viewBox="0 0 595 '+h+'" role="img" aria-label="Riepilogo fatture '+year+'">'+items.map(function(x){return'<text xml:space="preserve" x="'+x.x+'" y="'+x.y+'" font-size="'+x.s+'"'+(x.b?' font-weight="700"':"")+(x.r?' text-anchor="end"':"")+(x.red?' fill="#d32f2f"':"")+">"+esc(x.t)+"</text>"}).join("")+"</svg>"}).join("")}
+function riepName(y){return"Riepilogo fatture "+y+".pdf"}
 /* ZIP senza compressione */
 function crc(b){var c=-1;for(var i=0;i<b.length;i++){c^=b[i];for(var k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1))}return(c^-1)>>>0}
 function zip(files){var parts=[],cen=[],off=0,enc=new TextEncoder();
@@ -439,7 +445,7 @@ function patTable(id,list){return'<table id="'+id+'"><tr><th>Nome</th><th>Codice
 function vComm(){if(!flt.y)flt.y=today().slice(0,4);
   var L=S.inv.filter(function(i){return yearOf(i)===flt.y}),v=L.filter(function(i){return!i.void}),
     tot=v.reduce(function(a,i){return a+calc(i.rows,stOf(i)).total},0),unp=v.filter(function(i){return!i.pay}).length,opp=v.filter(function(i){return i.who.opp}).length;
-  $("main").innerHTML='<div class="card"><h2>Per la commercialista</h2><p class="hint">Tutte le fatture dell\'anno e un riepilogo.</p>'+filters(false)+"<p>"+v.length+(v.length===1?" fattura":" fatture")+", totale <b>"+eur(tot)+" €</b><br>"+unp+(unp===1?" non ancora pagata<br>":" non ancora pagate<br>")+opp+' con opposizione all\'invio al Sistema Tessera Sanitaria</p><p class="bar">'+(canShare()?'<button class="go" data-a="share">Invia con Mail</button> ':"")+'<button data-a="pack">Scarica fatture e riepilogo (ZIP)</button><button data-a="csv">Riepilogo per Excel</button></p><div id="msg" class="msg"></div></div>'}
+  $("main").innerHTML='<div class="card"><h2>Per la commercialista</h2><p class="hint">Il riepilogo di tutte le fatture dell\'anno. In rosso quelle non pagate.</p>'+filters(false)+"<p>"+v.length+(v.length===1?" fattura":" fatture")+", totale <b>"+eur(tot)+" €</b><br><span"+(unp?' style="color:#d32f2f;font-weight:700"':"")+">"+unp+(unp===1?" non ancora pagata":" non ancora pagate")+"</span><br>"+opp+' con opposizione all\'invio al Sistema Tessera Sanitaria</p><p class="bar"><button class="go" data-a="rsave">Salva PDF</button> <button data-a="rprint">Stampa</button> '+(canShare()?'<button data-a="share">Invia con Mail</button> ':"")+'<button data-a="pack">Scarica fatture e riepilogo (ZIP)</button></p><div id="msg" class="msg"></div></div><div style="max-width:820px;margin:0 auto;display:grid;gap:12px">'+sheets(flt.y,842)+"</div>"}
 function vSet(){$("main").innerHTML='<div class="card"><h2>Impostazioni dello studio</h2><p class="hint">Le modifiche valgono per le nuove fatture: quelle già emesse restano come sono.</p>'+field("Nome","s-nome",S.st.nome)+'<label>Righe dell\'intestazione<textarea id="s-righe" rows="5">'+esc(S.st.righe)+'</textarea></label><label>Dicitura in fondo<textarea id="s-dic" rows="3">'+esc(S.st.dicitura)+'</textarea></label><div class="row">'+field("Bollo se l'importo supera €","s-soglia",eur(S.st.soglia))+field("Importo bollo €","s-bollo",eur(S.st.bollo))+'</div><div id="msg" class="msg"></div><button class="go" data-a="ssave">Salva</button></div>'+(canWipe()?'<div class="card"><h2>Dati di prova</h2><p class="hint">Cancella pazienti, fatture e appuntamenti; prima ne salva una copia in Dropbox. Questi tasti spariscono il 1° gennaio 2027.</p><button class="q red" data-a="wipeinv">Cancella solo le fatture</button> <button class="q red" data-a="wipe">Azzera i dati di prova</button></div>':"")+'<div class="card"><h2>Copia di sicurezza</h2><p class="hint">Scarica un file con pazienti, fatture e impostazioni. Contiene dati personali: conservalo in un posto sicuro.</p><p><button class="go" data-a="bsave">Scarica copia</button></p><label>Ripristina da una copia<input type="file" id="bfile" accept=".json,application/json"></label><div id="bmsg" class="msg"></div>'+(pending?'<button data-a="brestore">Conferma: sostituisci tutto con '+pending.inv.length+" fatture e "+pending.P.length+" pazienti</button>":"")+'</div><div class="card"><h2>Dropbox</h2><p class="hint">Scollegandolo, su questo dispositivo l\'app non si apre finché non lo ricolleghi. I dati restano su Dropbox.</p><button data-a="unlink">Scollega da questo dispositivo</button></div>'}
 /* ---------- copia di sicurezza ---------- */
 var pending=null;
@@ -654,9 +660,8 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     .then(function(){editing=null;reg="";if(link)tab="ag";else if(forInv){tab="nuova";draft.pid=who;draft.app=[];draft.rows[0].price=n.tariffa;draft.rows[0].raw=null}forInv=false;top_("");render();if(!link&&tab==="paz")say("Paziente salvato.",1)}).catch(problem)}
   else if(a==="share")share(flt.y)
   else if(a==="pack")offer("Commercialista "+flt.y+".zip",zip([{name:"Riepilogo fatture "+flt.y+".pdf",data:summary(flt.y)}].concat(S.inv.filter(function(x){return yearOf(x)===flt.y&&!x.void}).map(function(x){return{name:"Fatture/"+pdfName(x),data:pdf(x)}}))))
-  else if(a==="csv"){var q=function(s){s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-    var rows=[["Numero","Data","Intestatario","Per figlio/a","Codice fiscale","Imponibile","Contributo cassa","Bollo","Totale","Pagamento","Opposizione TS","Stato"]].concat(S.inv.filter(function(x){return yearOf(x)===flt.y}).sort(function(a,b){return a.n-b.n}).map(function(x){var c=calc(x.rows,stOf(x));return[x.n,iso2it(x.date),full(x.who),x.who.fgn||"",x.who.cf,eur(c.net),eur(c.cp),eur(c.bollo),eur(c.total),x.pay||"Non pagata",x.who.opp?"SI":"NO",x.void?"Annullata":"Valida"]}));
-    offer("Riepilogo fatture "+flt.y+".csv","﻿"+rows.map(function(r){return r.map(q).join(";")}).join("\r\n"))}
+  else if(a==="rsave"){if(touch&&canShare())navigator.share({files:[new File([summary(flt.y)],riepName(flt.y),{type:"application/pdf"})]}).catch(function(e){if(e.name!=="AbortError")offer(riepName(flt.y),summary(flt.y))});else offer(riepName(flt.y),summary(flt.y))}
+  else if(a==="rprint"){$("print").innerHTML=sheets(flt.y,830);document.body.className="stampa";document.title="Riepilogo fatture "+flt.y;window.print()}
   else if(a==="bsave")offer("Copia fatture "+today()+".json",JSON.stringify(S))
   else if(a==="brestore"){if(!pending)return;var next=pending;
     tx(function(data){var keep=JSON.stringify(data);DB.write("/Copie/prima del ripristino "+Date.now()+".json",keep,"add").catch(function(){});data.v=5;data.st=next.st;data.P=next.P;data.inv=next.inv;
