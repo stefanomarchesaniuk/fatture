@@ -34,6 +34,7 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;str
 .row>.voce{flex:3 1 230px}@media(max-width:640px){.row>.voce{flex:1 1 80%}}
 #nuova-v{display:block;width:calc(100% - 24px);margin:12px auto}
 @media print{#nuova-v{display:none}}
+body[data-paziente] #nav,body[data-paziente] #nav2,body[data-paziente] #nuova-v{display:none}
 .head.fissa{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);margin:-18px -18px 14px;padding:10px 18px;border-radius:10px 10px 0 0;flex-wrap:nowrap}.fissa h2{min-width:0}button.chiudi{flex:0 0 auto;font-weight:600;border-color:var(--acc)}
 h2{font-size:22px;line-height:1.25;margin:0 0 14px}
 h3{font-size:17px;margin:22px 0 10px}
@@ -114,7 +115,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2026-12-31.7";
+var VERSIONE="2026-12-31.9";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -226,7 +227,7 @@ function refresh(){if(!DB.linked())return vLink();
     if(seen!==today()){if(day===seen)day=today();seen=today()}
     if(first||!writing())render()}).catch(problem)}
 /* un modulo aperto o un campo in uso non va ridisegnato */
-function writing(){var a=document.activeElement;return!!(aEd||(tab==="paz"&&editing)||tab==="imp"||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)))}
+function writing(){var a=document.activeElement;return!!(inModulo()||aEd||(tab==="paz"&&editing)||tab==="imp"||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)))}
 function vLink(msg){S=null;$("nav").innerHTML=$("nav2").innerHTML="";top_(msg);
   var k=DB.key();
   $("main").innerHTML='<div class="card"><h2>Collega Dropbox</h2><p>Si fa una volta sola su ogni dispositivo.</p>'+(DROPBOX_KEY?"":field("App key di Dropbox","k",k,'autocomplete="off"')+'<p><button data-a="key">Usa questa chiave</button></p>')+
@@ -349,7 +350,35 @@ function tabs(L){return L.map(function(t){return'<button data-tab="'+t[0]+'"'+(t
 var armed=null;
 function disarm(){if(armed){armed.b.textContent=armed.t;armed=null;say("")}}
 function sure(b,ask,why){if(armed&&armed.b===b){armed=null;return true}armed={b:b,t:b.textContent};b.textContent=ask;say(why);return false}
+/* ---------- il paziente compila i suoi dati sull'iPad dello studio ---------- */
+/* resta in memoria sul dispositivo finché la scheda non è salvata: ricaricando la pagina non si perde e non si esce dal modulo */
+var modulo=null,modId="";
+try{modulo=JSON.parse(localStorage.getItem("modulo"))}catch(e){}
+function tieni(m){modulo=m;try{if(m)localStorage.setItem("modulo",JSON.stringify(m));else localStorage.removeItem("modulo")}catch(e){}}
+function inModulo(){return!!modulo&&modulo.fase!=="salva"}
+function vModulo(){var box='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto">';
+  if(modulo.fase==="fatto"){$("main").innerHTML=box+'<h2>Grazie!</h2><p>I dati sono stati inseriti. Ora può restituire l\'iPad alla dottoressa.</p><div id="msg" class="msg info"></div><p class="end" style="margin-bottom:0"><button class="q" data-a="mcontinua">Sono la dottoressa: continua</button></p></div>';return}
+  $("main").innerHTML=box+'<h2>I suoi dati per la fattura</h2><p class="hint">Compili i campi e poi tocchi «Ho finito». Questi dati servono per intestare le fatture.</p>'+
+    '<div class="row"><label style="flex:0 1 110px">Titolo<select id="p-sig">'+options([["Sig.ra","Sig.ra"],["Sig.","Sig."]],"Sig.ra")+"</select></label>"+field("Cognome","p-cognome","",'autocomplete="off"')+field("Nome","p-nome","",'autocomplete="off"')+"</div>"+
+    field("Codice fiscale","p-cf","",'maxlength="16" autocomplete="off" autocapitalize="characters"')+'<div id="cfh" class="hint"></div>'+
+    '<div class="row"><label>La seduta è per un figlio?<select id="p-fg">'+options([["","No, è per me"],["M","Sì, per mio figlio"],["F","Sì, per mia figlia"]],"")+'</select></label><div id="fgbox" hidden>'+field("Nome del figlio o della figlia (anche cognome, se diverso)","p-fgn","")+'</div></div><p class="hint" id="fgh" hidden>Sopra vanno i dati del genitore che riceve la fattura.</p>'+
+    field("Email (facoltativa)","p-email","",'type="email" autocomplete="off" autocapitalize="off"')+
+    '<h3>Indirizzo di residenza</h3><div class="row">'+field("Comune","p-citta","",'autocomplete="off"')+'<div style="flex:0 1 130px">'+field("Provincia","p-prov","",'maxlength="2"')+'</div></div><div id="sug"></div><div id="cityh" class="hint"></div><div class="row"><div style="flex:3 1 220px">'+field("Via o piazza","p-via","",'autocomplete="off"')+'</div><div style="flex:0 1 130px">'+field("Civico","p-civ","",'autocomplete="off"')+'</div></div><div id="sugv"></div><div id="sugc"></div><div id="viah" class="hint"></div>'+
+    '<h3>Sistema Tessera Sanitaria</h3><p class="hint">La spesa viene comunicata al Sistema Tessera Sanitaria e compare nella dichiarazione dei redditi precompilata. Può opporsi all\'invio: in quel caso non comparirà.</p><label>La sua scelta<select id="p-opp">'+options([["","Scelga…"],["no","Non mi oppongo all\'invio"],["si","Mi oppongo all\'invio"]],"")+"</select></label>"+
+    '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="mfatto">Ho finito</button></p><p class="end" style="margin-bottom:0"><button class="q" data-a="mesci">Esci dal modulo</button></p></div>';
+  cityHint();viaHint()}
+function mFatto(){var n={sig:val("p-sig"),cognome:val("p-cognome"),nome:val("p-nome"),via:val("p-via"),civ:civNorm(val("p-civ")),citta:val("p-citta"),prov:val("p-prov").toUpperCase(),cf:val("p-cf").toUpperCase().replace(/\s/g,""),fg:val("p-fg"),fgn:val("p-fg")?val("p-fgn"):"",email:val("p-email"),opp:val("p-opp")==="si"};
+  if(!n.cognome||!n.nome||!n.via||!n.civ||!n.citta||!n.prov)return say("Compili nome, cognome e indirizzo (civico: snc se non c'è).");
+  if(n.fg&&!n.fgn)return say("Scriva il nome del figlio o della figlia.");
+  if(n.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n.email))return say("L'email non sembra giusta: la controlli o lasci il campo vuoto.");
+  var rep=cfReport(n.cf,n.cognome,n.nome,n.sig);if(rep.err)return say(rep.err);
+  if(!val("p-opp"))return say("Scelga se si oppone o no all'invio al Sistema Tessera Sanitaria.");
+  var sign=JSON.stringify(n);if(rep.warn.length&&confirmed!==sign){confirmed=sign;return say("Attenzione, il codice fiscale: "+rep.warn.join("; ")+". Se è tutto giusto, tocchi di nuovo «Ho finito».")}
+  tieni({fase:"fatto",dati:n});render();window.scrollTo(0,0)}
+function apriDaModulo(){var d=modulo.dati;tab="paz";editing="new";newId=modId="p"+Date.now();reg="";forInv=false;render();window.scrollTo(0,0)}
 function render(){armed=null;
+  document.body.toggleAttribute("data-paziente",inModulo());
+  if(inModulo())return vModulo();
   $("nav").innerHTML=tabs(TABS);$("nav2").innerHTML=tabs(TABS2);
   ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]()}
 /* prestazioni ricorrenti: [singolare, plurale] */
@@ -416,7 +445,7 @@ function vArch(){var one=openI&&S.inv.filter(function(i){return i.id===openI})[0
   $("main").innerHTML='<div class="card"><div class="head"><h2>Archivio</h2><button data-a="zip"'+(n?"":" disabled")+">Scarica i PDF in elenco</button></div>"+filters(true)+'<p style="margin:4px 0 8px"><b>'+n+(n===1?" fattura":" fatture")+"</b>, totale <b>"+eur(tot)+' €</b></p><div id="msg" class="msg"></div>'+
     (L.length?'<table><tr><th>N.</th><th>Data</th><th>Paziente</th><th class="r">Totale</th><th>Pagamento</th><th></th></tr>'+L.map(function(i){return'<tr data-a="iopen" data-id="'+i.id+'"'+(i.void?' class="void"':"")+'><td class="nw">'+i.n+'</td><td class="nw">'+iso2it(i.date)+'</td><td class="n"><button class="name" data-a="iopen" data-id="'+i.id+'">'+esc(name(i.who))+'</button></td><td class="r">'+eur(calc(i.rows,stOf(i)).total)+" €</td><td>"+(i.void?'<span class="tag no">Annullata</span>':i.pay?'<span class="tag">'+esc(i.pay)+"</span>":paySel(i))+'</td><td><button class="q" data-a="print" data-id="'+i.id+'">Stampa</button></td></tr>'}).join("")+"</table>":'<p class="st">Nessuna fattura con questi filtri.</p>')+"</div>"}
 function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
-  if(editing){var old=p;p=p||{sig:"Sig.ra",cognome:"",nome:"",via:"",citta:"",prov:"",cf:"",tariffa:6000,opp:false};
+  if(editing){var old=p,compilata=!old&&modulo&&newId===modId;p=p||(compilata?Object.assign({tariffa:0},modulo.dati):{sig:"Sig.ra",cognome:"",nome:"",via:"",citta:"",prov:"",cf:"",tariffa:6000,opp:false});
     $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><div class="head fissa"><h2>'+(old?esc(name(old)):"Nuovo paziente")+'</h2><button class="chiudi" data-a="pcancel">✕ Chiudi</button></div>'+avvBox(p)+(reg?'<p class="hint">Dopo il salvataggio gli appuntamenti di «'+esc(reg)+"» passano a questo paziente.</p>":"")+(p.nv?'<p class="hint bad">Non viene più'+(due(p.id)?", ha ancora "+eur(due(p.id))+" € da incassare":"")+".</p>":"")+
       '<div class="row"><label style="flex:0 1 110px">Titolo<select id="p-sig">'+options([["Sig.ra","Sig.ra"],["Sig.","Sig."]],p.sig)+"</select></label>"+field("Cognome","p-cognome",p.cognome,'autocomplete="off"')+field("Nome","p-nome",p.nome,'autocomplete="off"')+"</div>"+
       field("Codice fiscale","p-cf",p.cf,'maxlength="16" autocomplete="off" autocapitalize="characters"')+'<div id="cfh" class="hint"></div>'+
@@ -425,9 +454,9 @@ function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
       '<h3>Fatturazione</h3><div class="row">'+field("Tariffa a seduta € (contributo escluso)","p-tar",eur(p.tariffa),'inputmode="decimal"')+'<label style="flex:2 1 240px">Invio al Sistema Tessera Sanitaria<select id="p-opp">'+options([["no","Il paziente non si oppone"],["si","Il paziente si oppone all'invio"]],p.opp?"si":"no")+"</select></label></div>"+
       '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="psave">Salva</button><button data-a="pcancel">Indietro</button></p>'+
       (old?'<div class="end">'+(p.nv?'<button class="q" data-a="pback" data-id="'+p.id+'">Riattiva paziente</button>':'<button class="q" data-a="pstop" data-id="'+p.id+'">Non viene più</button>')+(hasInv(S,p.id)?"":'<button class="q red" data-a="pdel" data-id="'+p.id+'">Elimina paziente</button>')+"</div>":"")+
-      '<p class="st" style="font-size:13px;margin:16px 0 0">Vie e civici: archivio ANNCSU (Agenzia delle Entrate e Istat, CC BY 4.0), gennaio 2025, solo Abruzzo e Molise.</p></div>';cityHint();viaHint();if(comune(p.citta,p.prov).length)$("p-prov").readOnly=true;cfLive();aperta=scheda();return}
+      '<p class="st" style="font-size:13px;margin:16px 0 0">Vie e civici: archivio ANNCSU (Agenzia delle Entrate e Istat, CC BY 4.0), gennaio 2025, solo Abruzzo e Molise.</p></div>';cityHint();viaHint();if(comune(p.citta,p.prov).length)$("p-prov").readOnly=true;cfLive();if(compilata){$("p-tar").value="";say("Dati compilati dal paziente: controllali, scrivi la tariffa e premi Salva.",1)}aperta=scheda();return}
   var vis=[],via=[];sorted().forEach(function(q){(q.nv&&!due(q.id)?via:vis).push(q)});
-  $("main").innerHTML='<div class="card"><div class="head"><h2>Pazienti</h2><button class="go" data-a="pnew">Nuovo paziente</button></div>'+(S.P.length?'<label>Cerca per nome o codice fiscale<input id="q" type="search" autocomplete="off"></label>':'<p class="st">Ancora nessun paziente: registra il primo.</p>')+'<div id="msg" class="msg"></div>'+(vis.length?patTable("pt",vis):"")+
+  $("main").innerHTML='<div class="card"><div class="head"><h2>Pazienti</h2><div><button data-a="mnuovo">Fai compilare al paziente</button> <button class="go" data-a="pnew">Nuovo paziente</button></div></div>'+(modulo?'<p class="hint bad">Dati compilati da '+esc(full(modulo.dati))+', da completare. <button data-a="mapri">Completa</button> <button class="q red" data-a="mscarta">Scarta</button></p>':"")+(S.P.length?'<label>Cerca per nome o codice fiscale<input id="q" type="search" autocomplete="off"></label>':'<p class="st">Ancora nessun paziente: registra il primo.</p>')+'<div id="msg" class="msg"></div>'+(vis.length?patTable("pt",vis):"")+
     (via.length?'<details id="nv"'+(nvOpen?" open":"")+'><summary>Non vengono più ('+via.length+')</summary>'+patTable("pv",via)+"</details>":"")+"</div>"}
 var nvOpen=false,reg="",forInv=false,aperta="",giu=null;
 /* per non perdere le modifiche chiudendo la scheda per sbaglio */
@@ -632,6 +661,12 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     if(sure(b,"Conferma: cancella tutto","Cancella tutti i pazienti, le fatture e gli appuntamenti. L'intestazione resta. Premi di nuovo per confermare."))wipe()}
   else if(a==="unvoid"){if(i.date>today())return say("Questa fattura ha una data futura: non si può ripristinare.");
     if(sure(b,"Conferma: ripristina",restoreNote(i)+"Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=false},"Fattura ripristinata.")}
+  else if(a==="mnuovo"){if(modulo)return say("Prima completa o scarta i dati di "+full(modulo.dati)+".");editing=null;tieni({fase:"compila"});render();window.scrollTo(0,0)}
+  else if(a==="mfatto")mFatto()
+  else if(a==="mesci"){if(sure(b,"Tocca di nuovo per uscire","Quello che è stato scritto si perde.")){tieni(null);tab="paz";render()}}
+  else if(a==="mcontinua"){if(sure(b,"Tocca di nuovo: sono la dottoressa","")){tieni({fase:"salva",dati:modulo.dati});apriDaModulo()}}
+  else if(a==="mapri")apriDaModulo()
+  else if(a==="mscarta"){if(sure(b,"Conferma: scarta","I dati compilati dal paziente si perdono. Premi di nuovo per confermare.")){tieni(null);render()}}
   else if(a==="pnew"){editing="new";newId="p"+Date.now();render()}
   else if(a==="pedit"){editing=id;render()}
   else if(a==="city"){var c=CITTA.filter(function(x){return x.c===id})[0];$("p-citta").value=c.n;$("p-prov").value=c.p;$("p-prov").readOnly=true;$("sug").innerHTML="";cityHint();viaHint();$("p-via").focus()}
@@ -663,7 +698,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
       if(data.P.some(function(q){return q.id!==who&&q.cf===n.cf&&(q.fgn||"").toLowerCase()===n.fgn.toLowerCase()}))throw new Error("Questo paziente è già registrato.");
       if(!o){o={id:who};data.P.push(o)}Object.keys(n).forEach(function(k){o[k]=n[k]});
       if(link)data.app.forEach(function(q){if(!q.pid&&q.nome===link){q.pid=who;q.nome=""}})})
-    .then(function(){editing=null;reg="";if(link)tab="ag";else if(forInv){tab="nuova";draft.pid=who;draft.app=[];draft.rows[0].price=n.tariffa;draft.rows[0].raw=null}forInv=false;top_("");render();if(!link&&tab==="paz")say("Paziente salvato.",1)}).catch(problem)}
+    .then(function(){if(who===modId)tieni(null);editing=null;reg="";if(link)tab="ag";else if(forInv){tab="nuova";draft.pid=who;draft.app=[];draft.rows[0].price=n.tariffa;draft.rows[0].raw=null}forInv=false;top_("");render();if(!link&&tab==="paz")say("Paziente salvato.",1)}).catch(problem)}
   else if(a==="share")share(flt.y)
   else if(a==="pack")offer("Commercialista "+flt.y+".zip",zip([{name:"Riepilogo fatture "+flt.y+".pdf",data:summary(flt.y)}].concat(S.inv.filter(function(x){return yearOf(x)===flt.y&&!x.void}).map(function(x){return{name:"Fatture/"+pdfName(x),data:pdf(x)}}))))
   else if(a==="rsave"){if(touch&&canShare())navigator.share({files:[new File([summary(flt.y)],riepName(flt.y),{type:"application/pdf"})]}).catch(function(e){if(e.name!=="AbortError")offer(riepName(flt.y),summary(flt.y))});else offer(riepName(flt.y),summary(flt.y))}
@@ -681,7 +716,7 @@ function onInput(e){var t=e.target,id=t.id||"",m;
   if(id==="bfile"||id==="k"||id==="code"||!S)return;
   if(aEd&&t.dataset.f){var was=aEd[t.dataset.f];aEd[t.dataset.f]=t.value;if(was!==t.value&&/^(pid|rip)$/.test(t.dataset.f))render();return}
   if(id==="q"){var q=t.value.toLowerCase();["pt","pv"].forEach(function(k){if($(k))[].slice.call($(k).rows,1).forEach(function(r){r.style.display=r.cells[0].textContent.toLowerCase().indexOf(q)<0&&r.cells[1].textContent.toLowerCase().indexOf(q)<0?"none":""})});if($("nv"))$("nv").open=!!q||nvOpen;return}
-  if(tab==="paz"&&editing){if(id==="p-via"){if(e.type==="input")viaLive();return}if(id==="p-civ"){if(e.type==="input")civLive();return}if(id==="p-citta"){if(e.type==="input")cityLive()}else if(id==="p-prov"){e.type==="input"&&cityHint()}else if(id==="p-fg"){$("fgbox").hidden=$("fgh").hidden=!t.value}else if(/^p-(cf|cognome|nome|sig)$/.test(id))cfLive();return}
+  if(inModulo()||(tab==="paz"&&editing)){if(id==="p-via"){if(e.type==="input")viaLive();return}if(id==="p-civ"){if(e.type==="input")civLive();return}if(id==="p-citta"){if(e.type==="input")cityLive()}else if(id==="p-prov"){e.type==="input"&&cityHint()}else if(id==="p-fg"){$("fgbox").hidden=$("fgh").hidden=!t.value}else if(/^p-(cf|cognome|nome|sig)$/.test(id))cfLive();return}
   if(tab!=="nuova"||!draft||draft.done)return;
   if(id==="f-pid"){if(draft.pid===t.value)return;var had=draft.app.length;draft.pid=t.value;var p=pat(t.value);
     draft.app=p?toBill(p.id).filter(function(x){return x.date===today()}).map(function(x){return x.id}):[];if(had||draft.app.length)draft.rows[0].qty=draft.app.length||1;
