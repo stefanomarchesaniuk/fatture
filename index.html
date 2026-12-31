@@ -72,6 +72,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 /* agenda */
 .nav{display:flex}.nav>*{margin-left:6px}
 .week{display:flex;margin:0 -3px 4px}
+.cal{touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
 .week button{flex:1 1 0;min-width:0;margin:0 3px;padding:7px 7px 9px;text-align:left;font-size:15px;font-weight:400;color:var(--ink);display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .week em{font-style:normal;color:var(--mut)}.week b{align-self:flex-start;font-size:19px;line-height:32px;min-width:32px;border-radius:16px;text-align:center;margin:1px 0 3px -5px}
 .week .oggi b{background:var(--acc);color:var(--accink)}
@@ -113,7 +114,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2026-12-31.4";
+var VERSIONE="2026-12-31.5";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -498,7 +499,7 @@ function vAg(){if(aEd)return vApp();
   for(k=0;k<7;k++){var d=addDays(mon,k),D=onDay(d).filter(function(a){return a.st!=="assente"});
     week+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+'">'+"<em>"+GG[k].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' appuntamenti">● '+D.length+"</i>":"")+D.map(function(a){return"<span>"+a.ora+" "+esc(who(a))+"</span>"}).join("")+"</button>"}
   S.app.filter(function(a){return!a.st&&isPast(a)&&!billed(a)}).sort(byTime).forEach(function(a){var key=a.pid||"?"+a.nome;if(!by[key]){by[key]=[];groups.push(by[key])}by[key].push(a)});
-  $("main").innerHTML='<div class="card"><div class="head"><h2>'+MESI[+day.slice(5,7)-1]+" "+day.slice(0,4)+'</h2><div class="nav"><button data-a="day" data-id="'+addDays(day,-7)+'" aria-label="Settimana prima">‹</button> <button data-a="day" data-id="'+today()+'">Oggi</button> <button data-a="day" data-id="'+addDays(day,7)+'" aria-label="Settimana dopo">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week">'+week+'</div></div><div class="two"><div class="card"><div class="head"><h2>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+'</h2><button class="go" data-a="anew">Nuovo appuntamento</button></div><div id="msg" class="msg"></div>'+
+  $("main").innerHTML='<div class="card cal"><div class="head"><h2>'+MESI[+day.slice(5,7)-1]+" "+day.slice(0,4)+'</h2><div class="nav"><button data-a="day" data-id="'+addDays(day,-7)+'" aria-label="Settimana prima">‹</button> <button data-a="day" data-id="'+today()+'">Oggi</button> <button data-a="day" data-id="'+addDays(day,7)+'" aria-label="Settimana dopo">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week">'+week+'</div></div><div class="two"><div class="card"><div class="head"><h2>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+'</h2><button class="go" data-a="anew">Nuovo appuntamento</button></div><div id="msg" class="msg"></div>'+
     (L.length?L.map(row).join(""):'<p class="st" style="margin:0">Nessun appuntamento.</p>')+"</div>"+
     (groups.length?'<div class="card"><h2>Da fatturare</h2>'+groups.map(function(g){return'<div class="app"><div class="chi"><b>'+esc(who(g[0]))+'</b><div class="st">'+(g.length>1?g.length+" sedute: ":"")+g.map(function(a){return iso2it(a.date).slice(0,a.date.slice(0,4)===today().slice(0,4)?5:10)}).join(", ")+'</div></div><div class="az">'+bill(g)+"</div></div>"}).join("")+"</div>":"")+"</div>"}
 function bill(g){return g[0].pid?'<button class="go" data-a="abill" data-id="'+g.map(function(a){return a.id}).join(" ")+'">Fattura</button>':'<button data-a="areg" data-id="'+g[0].id+'">Registra paziente</button>'}
@@ -567,6 +568,18 @@ function wipe(soloFatture){
   .then(function(){draft=null;editing=null;aEd=null;openI=null;pending=null;flt={y:"",p:"",m:"",u:""};render();say(soloFatture?"Fatture cancellate. Pazienti e appuntamenti sono rimasti.":"Dati di prova cancellati.",1)}).catch(problem)}
 function changeInvoice(id,change,after){var v;tx(function(data){v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");change(v)})
   .then(function(){if(draft&&draft.done&&draft.done.id===id)draft.done=v;payEdit=null;editing=null;render();if(after)say(after,1);return store(v)}).catch(function(e){render();problem(e)})}
+/* calendario: scorrendo di lato (dito, mouse trascinato o trackpad) si cambia settimana */
+var trasc=null,scorso=false,rotella=0,rotellaT=0,rotellaFerma=false;
+function settimana(n){day=addDays(day,7*n);render()}
+document.addEventListener("pointerdown",function(e){scorso=false;trasc=e.isPrimary&&e.button===0&&e.target.closest(".cal")&&!e.target.closest("input")?{x:e.clientX,y:e.clientY,id:e.pointerId}:null});
+document.addEventListener("pointercancel",function(){trasc=null});
+document.addEventListener("pointerup",function(e){var t=trasc;trasc=null;if(!t||t.id!==e.pointerId)return;var dx=e.clientX-t.x,dy=e.clientY-t.y;
+  if(Math.abs(dx)<50||Math.abs(dx)<1.5*Math.abs(dy))return;scorso=true;settimana(dx<0?1:-1)});
+/* il clic che chiude un trascinamento non deve scegliere un giorno */
+document.addEventListener("click",function(e){if(scorso){scorso=false;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener("wheel",function(e){if(!e.target.closest(".cal")||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();
+  clearTimeout(rotellaT);rotellaT=setTimeout(function(){rotella=0;rotellaFerma=false},200);
+  if(rotellaFerma)return;rotella+=e.deltaX;if(Math.abs(rotella)>=60){rotellaFerma=true;settimana(rotella>0?1:-1)}},{passive:false});
 document.addEventListener("click",function(e){var b=e.target.closest("button");endPrint();
   if(!b&&!e.target.closest("select,input,label,a"))b=e.target.closest("tr[data-a]");if(!b)return;if(armed&&armed.b!==b)disarm();
   if(b.dataset.tab){if(busy||!S)return;payEdit=null;aEd=null;aDel="";reg="";forInv=false;openI=null;nvOpen=false;tab=b.dataset.tab;editing=null;pending=null;if(draft&&draft.done)draft=null;return render()}
