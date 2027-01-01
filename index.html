@@ -87,6 +87,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .scala .blocco,.scala .nuovo{position:absolute;overflow:hidden;border-radius:6px;font-size:13px;line-height:17px;padding:0 6px;margin-top:1px}.scala .blocco{background:var(--tint);border-left:4px solid var(--acc);white-space:nowrap;text-overflow:ellipsis}.scala .blocco span{color:var(--mut)}.scala .blocco.imp{background:var(--imptint);border-color:var(--imp);color:var(--imp)}.scala .blocco.imp span{color:var(--imp)}
 .scala .nuovo{left:46px;right:0;border:2px dashed var(--acc);background:var(--tint);color:var(--acc);line-height:15px;white-space:nowrap;text-overflow:ellipsis}.scala .nuovo.imp{border-color:var(--imp);background:var(--imptint);color:var(--imp)}.scala .nuovo.sopra{left:calc(50% + 12px);border-color:var(--warn)}.scala .nuovo.sopra span{display:none}
 @media(min-width:760px){.conlato{flex-direction:row;align-items:flex-start}.conlato .modulo{flex:1 1 0;min-width:0}.conlato aside{order:0;flex:0 0 270px;margin:0 0 0 18px;position:sticky;top:12px}}
+.soliti{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 12px}.soliti button{color:var(--imp);background:var(--imptint);border-color:transparent}.soliti button[aria-pressed=true]{background:var(--imp);color:var(--card);font-weight:700}
 .week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}:root{--imp:#7a2fb0;--imptint:#f1e4fb}@media(prefers-color-scheme:dark){:root{--imp:#d3a8f5;--imptint:#3a2550}}
 .week span.imp{color:var(--imp);background:var(--imptint);border-radius:4px;font-weight:600}.week i.imp{color:var(--imp)}.app.impegno b,.app.impegno .st{color:var(--imp)}.app.impegno{background:var(--imptint);border-radius:8px;padding-left:8px;padding-right:8px}
 @media(min-width:760px){.week button{height:150px;padding-left:4px;padding-right:3px}.week span,.week u{display:block}.week span{font-size:13px;letter-spacing:-.2px;margin-bottom:1px}.week i{display:none}}
@@ -124,7 +125,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.9";
+var VERSIONE="2027-01-01.10";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -613,9 +614,13 @@ function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4
 function aggiorna(){$("quando").innerHTML=quando();$("giorno").innerHTML=delGiorno()}
 function scegli(a,v){if(a==="dt")aEd.min=String(v);else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
   aggiorna()}
+/* gli impegni già scritti, dal più recente, da rimettere con un tocco */
+function giaScritti(){var visti={},L=[],k;for(k=S.app.length-1;k>=0&&L.length<8;k--){var a=S.app[k],key=a.nome.trim().toLowerCase();if(imp(a)&&key&&!visti[key]){visti[key]=1;L.push(a)}}return L}
+function soliti(){var L=giaScritti(),scelto=aEd.nome.trim().toLowerCase();
+  return L.length?'<div class="soliti" role="group" aria-label="Impegni già scritti">'+L.map(function(a){return'<button data-a="solito" data-id="'+a.id+'" aria-pressed="'+(a.nome.trim().toLowerCase()===scelto)+'">'+esc(a.nome)+"</button>"}).join("")+"</div>":""}
 function vApp(){var f=aEd,o=f.id?S.app.filter(function(a){return a.id===f.id})[0]:null,seg=o?following(S,o).length:0,p=pat(f.pid),L=attivi();if(p&&p.nv)L.push(p);
   var I=f.st==="imp",cosa=I?"impegno":"appuntamento";
-  $("main").innerHTML='<div class="card conlato"><div class="modulo"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome"'):'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
+  $("main").innerHTML='<div class="card conlato"><div class="modulo"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome" autocomplete="off"')+soliti():'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
     (f.pid==="*"?field("Nome e cognome","a-nome",f.nome,'data-f="nome"'):""))+
     '<div class="row">'+field("Giorno","a-date",f.date,'type="date" data-f="date"')+"</div>"+'<div id="quando">'+quando()+"</div>"+
     (f.id?(I?"":'<label>Stato<select data-f="st">'+options([["","Normale"],["assente","Il paziente non è venuto"],["no","Da non fatturare"]],f.st)+"</select></label>")+(seg?'<label>Le modifiche valgono per<select data-f="dopo">'+options([["","Solo questo "+cosa],["si","Questo e i successivi ("+seg+")"]],f.dopo)+"</select></label>":""):
@@ -701,6 +706,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="inew")openApp(null,true)
   else if(a==="aedit"){var ea=S.app.filter(function(x){return x.id===id})[0];if(ea)openApp(ea)}
   else if(a==="ot"||a==="mt"||a==="dt")scegli(a,+id)
+  else if(a==="solito"){var so=S.app.filter(function(x){return x.id===id})[0];if(so){aEd.nome=so.nome;if(!aEd.id)aEd.min=String(so.min);render()}}
   else if(a==="asave")saveApp()
   else if(a==="acancel"){aEd=null;aDel="";render()}
   else if(a==="adel")delApp(id)
