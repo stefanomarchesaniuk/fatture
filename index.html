@@ -85,7 +85,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .etichetta{margin:10px 0 5px;color:var(--mut)}.tasti{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tasti.ore{grid-template-columns:repeat(7,1fr)}.tasti button{padding:8px 0;min-width:0;font-size:18px;color:var(--ink)}.tasti button.occ{background:var(--line);color:var(--mut)}.tasti button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}.scelta{font-size:19px;margin:12px 0}
 .conlato{display:flex;flex-direction:column}.conlato aside{order:-1;margin-bottom:14px}.conlato h3{margin:0 0 8px;font-size:19px}h3.festa{color:var(--red)}.scala{--h:40px;position:relative;margin:8px 0}.scala i{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-style:normal}.scala em{position:absolute;left:0;top:-8px;font-style:normal;font-size:12px;line-height:16px;color:var(--mut);background:var(--card);padding-right:4px}
 .scala .blocco,.scala .nuovo{position:absolute;overflow:hidden;border-radius:6px;font-size:13px;line-height:17px;padding:0 6px;margin-top:1px}.scala .blocco{background:var(--tint);border-left:4px solid var(--acc);white-space:nowrap;text-overflow:ellipsis}.scala .blocco span{color:var(--mut)}.scala .blocco.imp{background:var(--imptint);border-color:var(--imp);color:var(--imp)}.scala .blocco.imp span{color:var(--imp)}
-.scala .nuovo{left:46px;right:0;border:2px dashed var(--acc);color:var(--acc);display:flex;align-items:flex-end;justify-content:flex-end}.scala .nuovo.sopra{border-color:var(--warn);color:var(--warn)}.scala .nuovo b{background:var(--card);border-radius:4px;padding:0 4px;font-size:12px;line-height:15px}
+.scala .nuovo{left:46px;right:0;border:2px dashed var(--acc);background:var(--tint);color:var(--acc);line-height:15px;white-space:nowrap;text-overflow:ellipsis}.scala .nuovo.imp{border-color:var(--imp);background:var(--imptint);color:var(--imp)}.scala .nuovo.sopra{left:calc(50% + 12px);border-color:var(--warn)}.scala .nuovo.sopra span{display:none}
 @media(min-width:760px){.conlato{flex-direction:row;align-items:flex-start}.conlato .modulo{flex:1 1 0;min-width:0}.conlato aside{order:0;flex:0 0 270px;margin:0 0 0 18px;position:sticky;top:12px}}
 .week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}:root{--imp:#7a2fb0;--imptint:#f1e4fb}@media(prefers-color-scheme:dark){:root{--imp:#d3a8f5;--imptint:#3a2550}}
 .week span.imp{color:var(--imp);background:var(--imptint);border-radius:4px;font-weight:600}.week i.imp{color:var(--imp)}.app.impegno b,.app.impegno .st{color:var(--imp)}.app.impegno{background:var(--imptint);border-radius:8px;padding-left:8px;padding-right:8px}
@@ -124,7 +124,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.8";
+var VERSIONE="2027-01-01.9";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -607,7 +607,8 @@ function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4
   for(k=da;k<=al;k++)h+='<i style="top:'+y(k*60)+'"><em>'+k+":00</em></i>";
   L.forEach(function(a,j){h+='<div class="blocco'+(imp(a)?" imp":"")+'" style="top:'+y(toMin(a.ora))+";height:"+alto(a.min)+";left:calc(46px + (100% - 46px) * "+col[j]/n+");width:calc((100% - 46px) / "+n+' - 2px)"><span>'+a.ora+"–"+hm(toMin(a.ora)+a.min)+"</span> <b>"+esc(who(a))+"</b></div>"});
   var occ=occupato(t,min);
-  h+='<div class="nuovo'+(occ?" sopra":"")+'" style="top:'+y(t)+";height:"+alto(min)+'"><b>'+f.ora+(occ?" occupato":" nuovo")+"</b></div>";
+  var I=f.st==="imp",p=pat(f.pid),chi=(p?name(p):(f.nome||"").trim())||(I?"Impegno":"Paziente");
+  h+='<div class="nuovo'+(I?" imp":"")+(occ?" sopra":"")+'" style="top:'+y(t)+";height:"+alto(min)+'"><span>'+f.ora+"–"+hm(t+min)+"</span> <b>"+esc(chi)+"</b></div>";
   return'<h3'+(rosso(d)?' class="festa"':"")+">"+GG[wday(d)]+" "+ +d.slice(8)+" "+MESI[+d.slice(5,7)-1].toLowerCase()+(festa(d)?" · "+esc(festa(d)):"")+"</h3>"+'<div class="scala" style="height:'+y(al*60)+'">'+h+"</div>"}
 function aggiorna(){$("quando").innerHTML=quando();$("giorno").innerHTML=delGiorno()}
 function scegli(a,v){if(a==="dt")aEd.min=String(v);else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
@@ -784,6 +785,7 @@ function onInput(e){var t=e.target,id=t.id||"",m;
   if(id==="bfile"||id==="k"||id==="code"||!S)return;
   if(aEd&&t.dataset.f){var was=aEd[t.dataset.f];aEd[t.dataset.f]=t.value;
     if(t.dataset.f==="ora")aEd.oraMia=true;
+    if(t.dataset.f==="nome")$("giorno").innerHTML=delGiorno();
     /* nuovo appuntamento: cambiando giorno cambia anche l'ora proposta, se non l'ha già scelta lei */
     if(t.dataset.f==="date"&&was!==t.value&&!aEd.id&&!aEd.oraMia&&/^\d{4}-/.test(t.value)){aEd.ora=oraProposta(t.value,+aEd.min||60)}
     if(t.dataset.f==="date"&&was!==t.value&&/^\d{4}-/.test(t.value))aggiorna();
