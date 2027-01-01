@@ -82,6 +82,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .week .on{background:var(--tint);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .week span{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .week i{font-style:normal;font-size:14px;color:var(--acc)}
+.etichetta{margin:10px 0 5px;color:var(--mut)}.tasti{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tasti.ore{grid-template-columns:repeat(7,1fr)}.tasti button{padding:8px 0;min-width:0;font-size:18px;color:var(--ink)}.tasti button.occ{background:var(--line);color:var(--mut)}.tasti button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}.scelta{font-size:19px;margin:12px 0}
 .week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}.week span.imp{color:var(--mut);font-style:italic}.app.impegno b{color:var(--mut);font-style:italic}
 @media(min-width:760px){.week button{height:150px}.week span,.week u{display:block}.week i{display:none}}
 @media(max-width:640px){.nav{width:100%}.nav>:first-child{margin-left:0}.nav input{flex:1 1 0;min-width:0;padding:9px 8px}.week{margin:0 -8px 4px}.week button{padding:6px 2px;align-items:center;margin:0 2px;flex-basis:calc(100% / 7 - 4px)}.week b{align-self:center;margin-left:0}}
@@ -118,7 +119,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.4";
+var VERSIONE="2027-01-01.5";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -579,11 +580,23 @@ function row(a){if(imp(a))return'<div class="app impegno"><div class="ora">'+a.o
       (a.st||a.date>today()&&a.pid?"":bill([a]))+(off?'<button class="q" data-a="aback" data-id="'+a.id+'">Era presente</button>':!a.st&&a.date<=today()?'<button class="q" data-a="aabs" data-id="'+a.id+'">Assente</button>':"")+'<button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button>')+"</div></div>"}
 /* gli altri appuntamenti della stessa serie da qui in poi, ancora modificabili */
 function following(data,a){return a.serie?data.app.filter(function(q){return q.serie===a.serie&&q.id!==a.id&&byTime(q,a)>0&&(imp(a)?imp(q):!q.st)&&!billed(q,data)}):[]}
+/* ora e durata si toccano, senza rotelle: prima l'ora, poi il quarto d'ora; in grigio ciò che è già occupato */
+function occupato(t,min){var f=aEd;return S.app.some(function(a){return a.date===f.date&&a.id!==f.id&&a.st!=="assente"&&toMin(a.ora)<t+min&&t<toMin(a.ora)+a.min})}
+function tasti(titolo,cls,act,valori,scelto,testo,grigio){if(valori.indexOf(scelto)<0)valori=valori.concat(scelto).sort(function(a,b){return a-b});
+  return'<p class="etichetta">'+titolo+'</p><div class="tasti '+cls+'" role="group" aria-label="'+titolo+'">'+valori.map(function(v){var occ=grigio&&grigio(v);
+    return'<button data-a="'+act+'" data-id="'+v+'" aria-pressed="'+(v===scelto)+'"'+(occ?' class="occ" title="Già occupato"':"")+">"+testo(v)+"</button>"}).join("")+"</div>"}
+function quando(){var f=aEd,t=toMin(f.ora),h=Math.floor(t/60),m=t%60,d=+f.min||60;
+  return tasti("Ora","ore","ot",[8,9,10,11,12,13,14,15,16,17,18,19,20,21],h,String,function(v){return[0,15,30,45].every(function(q){return occupato(v*60+q,d)})})+
+    tasti("Minuti","","mt",[0,15,30,45],m,function(v){return":"+pad(v)},function(v){return occupato(h*60+v,d)})+
+    tasti("Durata (minuti)","","dt",[30,45,60,90],d,String)+
+    '<p class="scelta">Dalle <b>'+f.ora+"</b> alle <b>"+hm(t+d)+"</b>"+(occupato(t,d)?' <span class="hint bad">· orario già occupato</span>':"")+"</p>"}
+function scegli(a,v){if(a==="dt")aEd.min=String(v);else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
+  $("quando").innerHTML=quando()}
 function vApp(){var f=aEd,o=f.id?S.app.filter(function(a){return a.id===f.id})[0]:null,seg=o?following(S,o).length:0,p=pat(f.pid),L=attivi();if(p&&p.nv)L.push(p);
   var I=f.st==="imp",cosa=I?"impegno":"appuntamento";
   $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome"'):'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
     (f.pid==="*"?field("Nome e cognome","a-nome",f.nome,'data-f="nome"'):""))+
-    '<div class="row">'+field("Giorno","a-date",f.date,'type="date" data-f="date"')+field("Ora","a-ora",f.ora,'type="time" data-f="ora"')+field("Durata (minuti)","a-min",f.min,'inputmode="numeric" data-f="min"')+"</div>"+
+    '<div class="row">'+field("Giorno","a-date",f.date,'type="date" data-f="date"')+"</div>"+'<div id="quando">'+quando()+"</div>"+
     (f.id?(I?"":'<label>Stato<select data-f="st">'+options([["","Normale"],["assente","Il paziente non è venuto"],["no","Da non fatturare"]],f.st)+"</select></label>")+(seg?'<label>Le modifiche valgono per<select data-f="dopo">'+options([["","Solo questo "+cosa],["si","Questo e i successivi ("+seg+")"]],f.dopo)+"</select></label>":""):
       '<div class="row"><label>Si ripete<select data-f="rip">'+options([["0","No"],["7","Ogni settimana"],["14","Ogni due settimane"]],f.rip)+"</select></label>"+(f.rip!=="0"?field("Fino al","a-fino",f.fino,'type="date" data-f="fino"'):"")+"</div>")+
     '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="asave">Salva</button><button data-a="acancel">Indietro</button>'+(f.id?'</p><p class="end" style="margin-bottom:0"><button class="q red" data-a="adel" data-id="uno">'+(aDel==="uno"?"Conferma: elimina":"Elimina "+cosa)+"</button>"+(seg?'<button class="q red" data-a="adel" data-id="tutti">'+(aDel==="tutti"?"Conferma: elimina "+(seg+1)+(I?" impegni":" appuntamenti"):"Elimina questo e i successivi")+"</button>":""):"")+"</p></div>"}
@@ -666,6 +679,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="anew")openApp()
   else if(a==="inew")openApp(null,true)
   else if(a==="aedit"){var ea=S.app.filter(function(x){return x.id===id})[0];if(ea)openApp(ea)}
+  else if(a==="ot"||a==="mt"||a==="dt")scegli(a,+id)
   else if(a==="asave")saveApp()
   else if(a==="acancel"){aEd=null;aDel="";render()}
   else if(a==="adel")delApp(id)
@@ -751,7 +765,8 @@ function onInput(e){var t=e.target,id=t.id||"",m;
   if(aEd&&t.dataset.f){var was=aEd[t.dataset.f];aEd[t.dataset.f]=t.value;
     if(t.dataset.f==="ora")aEd.oraMia=true;
     /* nuovo appuntamento: cambiando giorno cambia anche l'ora proposta, se non l'ha già scelta lei */
-    if(t.dataset.f==="date"&&was!==t.value&&!aEd.id&&!aEd.oraMia&&/^\d{4}-/.test(t.value)){aEd.ora=oraProposta(t.value,+aEd.min||60);$("a-ora").value=aEd.ora}
+    if(t.dataset.f==="date"&&was!==t.value&&!aEd.id&&!aEd.oraMia&&/^\d{4}-/.test(t.value)){aEd.ora=oraProposta(t.value,+aEd.min||60)}
+    if(t.dataset.f==="date"&&was!==t.value&&/^\d{4}-/.test(t.value))$("quando").innerHTML=quando();
     if(was!==t.value&&/^(pid|rip)$/.test(t.dataset.f))render();return}
   if(id==="q"){var q=t.value.toLowerCase();["pt","pv"].forEach(function(k){if($(k))[].slice.call($(k).rows,1).forEach(function(r){r.style.display=r.cells[0].textContent.toLowerCase().indexOf(q)<0&&r.cells[1].textContent.toLowerCase().indexOf(q)<0?"none":""})});if($("nv"))$("nv").open=!!q||nvOpen;return}
   if(inModulo()||(tab==="paz"&&editing)){if(id==="p-via"){if(e.type==="input")viaLive();return}if(id==="p-civ"){if(e.type==="input")civLive();return}if(id==="p-citta"){if(e.type==="input")cityLive()}else if(id==="p-prov"){e.type==="input"&&cityHint()}else if(id==="p-fg"){$("fgbox").hidden=$("fgh").hidden=!t.value}else if(/^p-(cf|cognome|nome|sig)$/.test(id))cfLive();return}
