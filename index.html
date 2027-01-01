@@ -129,7 +129,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.15";
+var VERSIONE="2027-01-01.16";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -346,7 +346,10 @@ function offer(name,data){
 var touch=navigator.maxTouchPoints>1;
 function sharePdf(i){navigator.share({files:[new File([pdf(i)],pdfName(i),{type:"application/pdf"})]}).catch(function(e){if(e.name!=="AbortError")offer(pdfName(i),pdf(i))})}
 /* stampa la sola fattura; il foglio resta pronto fino al tocco successivo, perché su iPad l'anteprima arriva dopo */
-function stampa(i){$("print").innerHTML=paper(i).replace('0 0 595 842','0 0 595 '+(doc(i).some(function(x){return x.y>780})?842:790));
+/* aperta dall'icona su iPhone/iPad, window.print non fa niente: si passa dal menu Condividi, che ha la voce Stampa */
+function daIcona(){return navigator.standalone===true&&canShare()}
+function stampa(i){if(daIcona())return sharePdf(i);
+  $("print").innerHTML=paper(i).replace('0 0 595 842','0 0 595 '+(doc(i).some(function(x){return x.y>780})?842:790));
   document.body.className="stampa";document.title=pdfName(i).replace(/\.pdf$/,"");window.print()}
 function endPrint(){if(document.body.className){document.body.className="";document.title="Fatture"}}
 function canShare(){try{return!!navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.pdf",{type:"application/pdf"})]})}catch(e){return false}}
@@ -527,6 +530,7 @@ function emit(print){var d=draft,v;
     data.inv.push(v)})
   .then(function(){d.done=v;render();var s=store(v);
     /* la copia del PDF parte prima della stampa, che ferma la pagina */
+    if(print&&daIcona()){say("Per stamparla tocca Stampa qui sopra.",1);return s}
     if(print)return Promise.race([s,new Promise(function(ok){setTimeout(ok,3000)})]).then(function(){stampa(v)});return s}).catch(problem)}
 /* il numero di un'annullata non viene mai riusato, quindi il ripristino non crea doppioni di numero */
 function restoreNote(i){var w="La fattura torna valida con lo stesso numero. ",nn=nextNo(i.date),o=outOfOrder(i.date,i.n),
@@ -788,6 +792,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="share")share(flt.y)
   else if(a==="pack")offer("Commercialista "+flt.y+".zip",zip([{name:"Riepilogo fatture "+flt.y+".pdf",data:summary(flt.y)}].concat(S.inv.filter(function(x){return yearOf(x)===flt.y&&!x.void}).map(function(x){return{name:"Fatture/"+pdfName(x),data:pdf(x)}}))))
   else if(a==="rsave"){if(touch&&canShare())navigator.share({files:[new File([summary(flt.y)],riepName(flt.y),{type:"application/pdf"})]}).catch(function(e){if(e.name!=="AbortError")offer(riepName(flt.y),summary(flt.y))});else offer(riepName(flt.y),summary(flt.y))}
+  else if(a==="rprint"&&daIcona())navigator.share({files:[new File([summary(flt.y)],riepName(flt.y),{type:"application/pdf"})]}).catch(function(e){if(e.name!=="AbortError")say("Non sono riuscito ad aprire la stampa: usa Salva PDF.")})
   else if(a==="rprint"){$("print").innerHTML=sheets(flt.y,830);document.body.className="stampa";document.title="Riepilogo fatture "+flt.y;window.print()}
   else if(a==="bsave")offer("Copia fatture "+today()+".json",JSON.stringify(S))
   else if(a==="brestore"){if(!pending)return;var next=pending;
