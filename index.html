@@ -82,7 +82,8 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .week .on{background:var(--tint);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .week span{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .week i{font-style:normal;font-size:14px;color:var(--acc)}
-@media(min-width:760px){.week button{min-height:132px}.week span{display:block}.week i{display:none}}
+.week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}.week span.imp{color:var(--mut);font-style:italic}.app.impegno b{color:var(--mut);font-style:italic}
+@media(min-width:760px){.week button{height:150px}.week span,.week u{display:block}.week i{display:none}}
 @media(max-width:640px){.nav{width:100%}.nav>:first-child{margin-left:0}.nav input{flex:1 1 0;min-width:0;padding:9px 8px}.week{margin:0 -8px 4px}.week button{padding:6px 2px;align-items:center;margin:0 2px;flex-basis:calc(100% / 7 - 4px)}.week b{align-self:center;margin-left:0}}
 .app{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding:11px 0}
 .app .ora{flex:0 0 132px;font-variant-numeric:tabular-nums}.app .chi{flex:1 1 170px;min-width:0;padding-right:8px}.app .chi b{font-size:18px}
@@ -117,7 +118,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.3";
+var VERSIONE="2027-01-01.4";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -535,10 +536,11 @@ function billed(a,data){return a.inv?(data||S).inv.filter(function(i){return i.i
 function byTime(a,b){return(a.date+a.ora).localeCompare(b.date+b.ora)}
 function toBill(pid){return S.app.filter(function(a){return a.pid===pid&&!a.st&&a.date<=today()&&!billed(a)}).sort(byTime)}
 function who(a){var p=pat(a.pid);return p?name(p):a.nome||"?"}
+function imp(a){return a.st==="imp"}
 function onDay(d){return S.app.filter(function(a){return a.date===d}).sort(byTime)}
 var GG="Lunedì Martedì Mercoledì Giovedì Venerdì Sabato Domenica".split(" ");
 /* festività nazionali italiane (il 4 ottobre dal 2026, legge 151/2025); le domeniche sono rosse a parte */
-var FISSE={"01-01":"Capodanno","01-06":"Epifania","04-25":"Festa della Liberazione","05-01":"Festa del Lavoro","06-02":"Festa della Repubblica","08-15":"Ferragosto","10-04":"San Francesco","11-01":"Ognissanti","12-08":"Immacolata","12-25":"Natale","12-26":"Santo Stefano"};
+var FISSE={"01-01":"Capodanno","01-06":"Epifania","04-25":"Festa della Liberazione","05-01":"Festa del Lavoro","06-02":"Festa della Repubblica","08-15":"Ferragosto","09-29":"San Michele","10-04":"San Francesco","11-01":"Ognissanti","12-08":"Immacolata","12-25":"Natale","12-26":"Santo Stefano"};
 function pasqua(y){var a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return y+"-"+pad(Math.floor(n/31))+"-"+pad(n%31+1)}
 function festa(d){var md=d.slice(5),p=pasqua(+d.slice(0,4));if(md==="10-04"&&d<"2026")return"";return d===p?"Pasqua":d===addDays(p,1)?"Lunedì dell'Angelo":FISSE[md]||""}
 function rosso(d){return wday(d)===6||!!festa(d)}
@@ -546,7 +548,7 @@ function vAg(){if(aEd)return vApp();
   var L=onDay(day),groups=[],by={};
   if(primo===null)primo=dayNo(addDays(day,-wday(day)));
   S.app.filter(function(a){return!a.st&&isPast(a)&&!billed(a)}).sort(byTime).forEach(function(a){var key=a.pid||"?"+a.nome;if(!by[key]){by[key]=[];groups.push(by[key])}by[key].push(a)});
-  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card"><div class="head"><h2'+(rosso(day)?' class="festa"':"")+'>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+(festa(day)?" · "+esc(festa(day)):"")+'</h2><button class="go" data-a="anew">Nuovo appuntamento</button></div><div id="msg" class="msg"></div>'+
+  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card"><div class="head"><h2'+(rosso(day)?' class="festa"':"")+'>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+(festa(day)?" · "+esc(festa(day)):"")+'</h2><div><button class="go" data-a="anew">Nuovo appuntamento</button> <button data-a="inew">Impegno personale</button></div></div><div id="msg" class="msg"></div>'+
     (L.length?L.map(row).join(""):'<p class="st" style="margin:0">Nessun appuntamento.</p>')+"</div>"+
     (groups.length?'<div class="card"><h2>Da fatturare</h2>'+groups.map(function(g){return'<div class="app"><div class="chi"><b>'+esc(who(g[0]))+'</b><div class="st">'+(g.length>1?g.length+" sedute: ":"")+g.map(function(a){return iso2it(a.date).slice(0,a.date.slice(0,4)===today().slice(0,4)?5:10)}).join(", ")+'</div></div><div class="az">'+bill(g)+"</div></div>"}).join("")+"</div>":"")+"</div>";
   striscia()}
@@ -558,7 +560,7 @@ function passo(w){return w.scrollWidth/w.children.length}
 function striscia(){var w=$("main").querySelector(".week");if(!w)return;var h="",k;
   inizio=Math.floor(primo)-RAGGIO;
   for(k=0;k<=2*RAGGIO;k++){var d=dayOf(inizio+k),D=onDay(d).filter(function(a){return a.st!=="assente"});
-    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' appuntamenti">● '+D.length+"</i>":"")+D.map(function(a){return"<span>"+a.ora+" "+esc(who(a))+"</span>"}).join("")+"</button>"}
+    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' in agenda">● '+D.length+"</i>":"")+D.slice(0,3).map(function(a){var q=pat(a.pid);return"<span"+(imp(a)?' class="imp"':"")+">"+a.ora.replace(/^0/,"").replace(":00","")+" "+esc(q?q.cognome:a.nome)+"</span>"}).join("")+(D.length>3?"<u>+"+(D.length-3)+(D.length===4?" altro":" altri")+"</u>":"")+"</button>"}
   w.innerHTML=h;w.scrollLeft=(primo-inizio)*passo(w);mese();
   w.onscroll=function(){primo=inizio+w.scrollLeft/passo(w);mese();clearTimeout(fermaT);
     /* vicino a un'estremità, a scorrimento fermo, si rigenera la striscia attorno al punto raggiunto */
@@ -570,31 +572,32 @@ function vaiA(n){var w=$("main").querySelector(".week");if(w)w.scrollTo({left:(n
 function mostra(d){day=d;var n=dayNo(addDays(d,-wday(d))),lontano=primo===null||Math.abs(n-primo)>60;
   if(lontano)primo=n;render();if(!lontano)vaiA(n)}
 function bill(g){return g[0].pid?'<button class="go" data-a="abill" data-id="'+g.map(function(a){return a.id}).join(" ")+'">Fattura</button>':'<button data-a="areg" data-id="'+g[0].id+'">Registra paziente</button>'}
-function row(a){var i=billed(a),off=a.st==="assente";
+function row(a){if(imp(a))return'<div class="app impegno"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(a.nome)+'</b><div class="st">Impegno personale</div></div><div class="az"><button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button></div></div>';
+  var i=billed(a),off=a.st==="assente";
   return'<div class="app'+(off?" off":"")+'"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(who(a))+"</b>"+(i?'<div class="st">Fattura n. '+i.n+(i.pay?"":", non ancora pagata")+"</div>":off?'<div class="st">Assente</div>':a.st?'<div class="st">Da non fatturare</div>':!a.pid?'<div class="st w">Paziente non ancora registrato</div>':"")+'</div><div class="az">'+
     (i?'<button data-a="iopen" data-id="'+i.id+'">Apri fattura</button>':
       (a.st||a.date>today()&&a.pid?"":bill([a]))+(off?'<button class="q" data-a="aback" data-id="'+a.id+'">Era presente</button>':!a.st&&a.date<=today()?'<button class="q" data-a="aabs" data-id="'+a.id+'">Assente</button>':"")+'<button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button>')+"</div></div>"}
 /* gli altri appuntamenti della stessa serie da qui in poi, ancora modificabili */
-function following(data,a){return a.serie?data.app.filter(function(q){return q.serie===a.serie&&q.id!==a.id&&byTime(q,a)>0&&!q.st&&!billed(q,data)}):[]}
+function following(data,a){return a.serie?data.app.filter(function(q){return q.serie===a.serie&&q.id!==a.id&&byTime(q,a)>0&&(imp(a)?imp(q):!q.st)&&!billed(q,data)}):[]}
 function vApp(){var f=aEd,o=f.id?S.app.filter(function(a){return a.id===f.id})[0]:null,seg=o?following(S,o).length:0,p=pat(f.pid),L=attivi();if(p&&p.nv)L.push(p);
-  $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>'+(f.id?"Modifica appuntamento":"Nuovo appuntamento")+'</h2><label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
-    (f.pid==="*"?field("Nome e cognome","a-nome",f.nome,'data-f="nome"'):"")+
+  var I=f.st==="imp",cosa=I?"impegno":"appuntamento";
+  $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome"'):'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
+    (f.pid==="*"?field("Nome e cognome","a-nome",f.nome,'data-f="nome"'):""))+
     '<div class="row">'+field("Giorno","a-date",f.date,'type="date" data-f="date"')+field("Ora","a-ora",f.ora,'type="time" data-f="ora"')+field("Durata (minuti)","a-min",f.min,'inputmode="numeric" data-f="min"')+"</div>"+
-    (f.id?'<label>Stato<select data-f="st">'+options([["","Normale"],["assente","Il paziente non è venuto"],["no","Da non fatturare"]],f.st)+"</select></label>"+(seg?'<label>Giorno, ora, durata e paziente cambiano per<select data-f="dopo">'+options([["","Solo questo appuntamento"],["si","Questo e i successivi ("+seg+")"]],f.dopo)+"</select></label>":""):
+    (f.id?(I?"":'<label>Stato<select data-f="st">'+options([["","Normale"],["assente","Il paziente non è venuto"],["no","Da non fatturare"]],f.st)+"</select></label>")+(seg?'<label>Le modifiche valgono per<select data-f="dopo">'+options([["","Solo questo "+cosa],["si","Questo e i successivi ("+seg+")"]],f.dopo)+"</select></label>":""):
       '<div class="row"><label>Si ripete<select data-f="rip">'+options([["0","No"],["7","Ogni settimana"],["14","Ogni due settimane"]],f.rip)+"</select></label>"+(f.rip!=="0"?field("Fino al","a-fino",f.fino,'type="date" data-f="fino"'):"")+"</div>")+
-    '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="asave">Salva</button><button data-a="acancel">Indietro</button>'+(f.id?'</p><p class="end" style="margin-bottom:0"><button class="q red" data-a="adel" data-id="uno">'+(aDel==="uno"?"Conferma: elimina":"Elimina appuntamento")+"</button>"+(seg?'<button class="q red" data-a="adel" data-id="tutti">'+(aDel==="tutti"?"Conferma: elimina "+(seg+1)+" appuntamenti":"Elimina questo e i successivi")+"</button>":""):"")+"</p></div>"}
+    '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="asave">Salva</button><button data-a="acancel">Indietro</button>'+(f.id?'</p><p class="end" style="margin-bottom:0"><button class="q red" data-a="adel" data-id="uno">'+(aDel==="uno"?"Conferma: elimina":"Elimina "+cosa)+"</button>"+(seg?'<button class="q red" data-a="adel" data-id="tutti">'+(aDel==="tutti"?"Conferma: elimina "+(seg+1)+(I?" impegni":" appuntamenti"):"Elimina questo e i successivi")+"</button>":""):"")+"</p></div>"}
 /* oggi: il primo buco libero a partire da adesso (al quarto d'ora); altri giorni: dopo l'ultimo appuntamento, o alle 9 */
-function oraProposta(d,min){var L=onDay(d).filter(function(a){return a.st!=="assente"});
-  if(d!==today()){var z=L[L.length-1];return z?hm(toMin(z.ora)+z.min):"09:00"}
-  var t=Math.ceil(toMin(nowHM())/15)*15;
+function oraProposta(d,min){var L=onDay(d).filter(function(a){return a.st!=="assente"}),z=L.filter(function(a){return!imp(a)}).pop();
+  var t=d===today()?Math.ceil(toMin(nowHM())/15)*15:z?toMin(z.ora)+z.min:9*60;
   L.forEach(function(a){var s=toMin(a.ora);if(s<t+min&&t<s+a.min)t=s+a.min});
   return hm(Math.min(t,23*60+45))}
-function openApp(a){aDel="";
+function openApp(a,impegno){aDel="";
   if(a)aEd={id:a.id,pid:a.pid||"*",nome:a.nome,date:a.date,ora:a.ora,min:String(a.min),st:a.st,dopo:""};
-  else{var u=S.app[S.app.length-1],m=u?u.min:60;aEd={nid:"a"+Date.now(),pid:"",nome:"",date:day,ora:oraProposta(day,m),min:String(m),rip:"0",fino:addDays(day,91)}}
+  else{var u=S.app.filter(function(q){return imp(q)===!!impegno}).pop(),m=u?u.min:60;aEd={nid:"a"+Date.now(),st:impegno?"imp":"",pid:impegno?"*":"",nome:"",date:day,ora:oraProposta(day,m),min:String(m),rip:"0",fino:addDays(day,91)}}
   render()}
 function saveApp(){var f=aEd,min=/^\d{1,3}$/.test(f.min.trim())?+f.min:0,nome=f.pid==="*"?f.nome.trim():"",pid=f.pid==="*"?"":f.pid;
-  if(!f.pid)return say("Scegli il paziente.");if(!pid&&!nome)return say("Scrivi il nome.");
+  if(!f.pid)return say("Scegli il paziente.");if(!pid&&!nome)return say(f.st==="imp"?"Scrivi che impegno è.":"Scrivi il nome.");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date))return say("Scegli il giorno.");if(!/^\d{2}:\d{2}$/.test(f.ora))return say("Scrivi l'ora.");if(!min)return say("Scrivi la durata in minuti.");
   var o=f.id?S.app.filter(function(a){return a.id===f.id})[0]:null,shift,news=[],own={};
   if(f.id&&!o){aEd=null;render();return say("Questo appuntamento non c'è più.")}
@@ -606,11 +609,11 @@ function saveApp(){var f=aEd,min=/^\d{1,3}$/.test(f.min.trim())?+f.min:0,nome=f.
     do{news.push(d);d=addDays(d,+f.rip||999)}while(d<=end)}
   var t=toMin(f.ora),clash=f.st==="assente"?[]:S.app.filter(function(a){return!own[a.id]&&a.st!=="assente"&&news.indexOf(a.date)>=0&&toMin(a.ora)<t+min&&t<toMin(a.ora)+a.min}).sort(byTime);
   var sign=JSON.stringify([f,clash.length]);
-  if(clash.length&&confirmed!==sign){confirmed=sign;return say("Attenzione, si sovrappone a: "+clash.slice(0,4).map(function(a){return who(a)+" ("+iso2it(a.date)+" "+a.ora+")"}).join("; ")+(clash.length>4?" e altri "+(clash.length-4):"")+". Se va bene così, premi di nuovo Salva.")}
+  if(clash.length&&confirmed!==sign){confirmed=sign;return say((clash.some(imp)?"Attenzione, in quell'orario c'è un impegno personale. ":"Attenzione, ")+"Si sovrappone a: "+clash.slice(0,4).map(function(a){return who(a)+" ("+iso2it(a.date)+" "+a.ora+")"}).join("; ")+(clash.length>4?" e altri "+(clash.length-4):"")+". Se va bene così, premi di nuovo Salva.")}
   tx(function(data){if(pid&&!data.P.some(function(p){return p.id===pid}))throw new Error("Paziente non trovato.");
     function set(a,date){a.pid=pid;a.nome=nome;a.date=date;a.ora=f.ora;a.min=min}
     if(!f.id){if(data.app.some(function(a){return a.id===f.nid+"-0"}))return;
-      news.forEach(function(d,k){var a={id:f.nid+"-"+k,st:"",inv:"",serie:news.length>1?f.nid:""};set(a,d);data.app.push(a)});return}
+      news.forEach(function(d,k){var a={id:f.nid+"-"+k,st:f.st,inv:"",serie:news.length>1?f.nid:""};set(a,d);data.app.push(a)});return}
     var a=data.app.filter(function(q){return q.id===f.id})[0];if(!a)throw new Error("Questo appuntamento non c'è più.");if(billed(a,data))throw new Error("Questa seduta è già stata fatturata.");
     if(f.dopo)following(data,a).forEach(function(q){set(q,addDays(q.date,shift))});
     set(a,f.date);a.st=f.st})
@@ -661,6 +664,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="oggi")mostra(today())
   else if(a==="scorri"){var n=Math.round(primo)+ +id;vaiA(n)}
   else if(a==="anew")openApp()
+  else if(a==="inew")openApp(null,true)
   else if(a==="aedit"){var ea=S.app.filter(function(x){return x.id===id})[0];if(ea)openApp(ea)}
   else if(a==="asave")saveApp()
   else if(a==="acancel"){aEd=null;aDel="";render()}
@@ -727,7 +731,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     tx(function(data){var o=data.P.filter(function(q){return q.id===who})[0];
       if(data.P.some(function(q){return q.id!==who&&q.cf===n.cf&&(q.fgn||"").toLowerCase()===n.fgn.toLowerCase()}))throw new Error("Questo paziente è già registrato.");
       if(!o){o={id:who};data.P.push(o)}Object.keys(n).forEach(function(k){o[k]=n[k]});
-      if(link)data.app.forEach(function(q){if(!q.pid&&q.nome===link){q.pid=who;q.nome=""}})})
+      if(link)data.app.forEach(function(q){if(!q.pid&&!imp(q)&&q.nome===link){q.pid=who;q.nome=""}})})
     .then(function(){if(who===modId)tieni(null);editing=null;reg="";if(link)tab="ag";else if(forInv){tab="nuova";draft.pid=who;draft.app=[];draft.rows[0].price=n.tariffa;draft.rows[0].raw=null}forInv=false;top_("");render();if(!link&&tab==="paz")say("Paziente salvato.",1)}).catch(problem)}
   else if(a==="share")share(flt.y)
   else if(a==="pack")offer("Commercialista "+flt.y+".zip",zip([{name:"Riepilogo fatture "+flt.y+".pdf",data:summary(flt.y)}].concat(S.inv.filter(function(x){return yearOf(x)===flt.y&&!x.void}).map(function(x){return{name:"Fatture/"+pdfName(x),data:pdf(x)}}))))
