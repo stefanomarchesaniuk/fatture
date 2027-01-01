@@ -88,6 +88,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .scala .nuovo{left:46px;right:0;border:2px dashed var(--acc);background:var(--tint);color:var(--acc);line-height:15px;white-space:nowrap;text-overflow:ellipsis}.scala .nuovo.imp{border-color:var(--imp);background:var(--imptint);color:var(--imp)}.scala .nuovo.sopra{left:calc(50% + 12px);border-color:var(--warn)}.scala .nuovo.sopra span{display:none}
 @media(min-width:760px){.conlato{flex-direction:row;align-items:flex-start}.conlato .modulo{flex:1 1 0;min-width:0}.conlato aside{order:0;flex:0 0 270px;margin:0 0 0 18px;position:sticky;top:12px}}
 .soliti{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 12px}.soliti button{color:var(--imp);background:var(--imptint);border-color:transparent}.soliti button[aria-pressed=true]{background:var(--imp);color:var(--card);font-weight:700}
+.tasti.durate{grid-template-columns:repeat(5,1fr)}.passi{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px}.passi button{min-width:50px;padding:8px 6px;font-size:18px}.passi b{font-size:20px;min-width:70px;text-align:center}
 .week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}:root{--imp:#7a2fb0;--imptint:#f1e4fb}@media(prefers-color-scheme:dark){:root{--imp:#d3a8f5;--imptint:#3a2550}}
 .week span.imp{color:var(--imp);background:var(--imptint);border-radius:4px;font-weight:600}.week i.imp{color:var(--imp)}.app.impegno b,.app.impegno .st{color:var(--imp)}.app.impegno{background:var(--imptint);border-radius:8px;padding-left:8px;padding-right:8px}
 @media(min-width:760px){.week button{height:150px;padding-left:4px;padding-right:3px}.week span,.week u{display:block}.week span{font-size:13px;letter-spacing:-.2px;margin-bottom:1px}.week i{display:none}}
@@ -125,7 +126,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.10";
+var VERSIONE="2027-01-01.11";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -594,7 +595,7 @@ function tasti(titolo,cls,act,valori,scelto,testo,grigio){if(valori.indexOf(scel
 function quando(){var f=aEd,t=toMin(f.ora),h=Math.floor(t/60),m=t%60,d=+f.min||60;
   return tasti("Ora","ore","ot",[8,9,10,11,12,13,14,15,16,17,18,19,20,21],h,String,function(v){return[0,15,30,45].every(function(q){return occupato(v*60+q,d)})})+
     tasti("Minuti","","mt",[0,15,30,45],m,function(v){return":"+pad(v)},function(v){return occupato(h*60+v,d)})+
-    tasti("Durata (minuti)","","dt",[30,45,60,90],d,String)+
+    durata(d)+
     '<p class="scelta">Dalle <b>'+f.ora+"</b> alle <b>"+hm(t+d)+"</b>"+(occupato(t,d)?' <span class="hint bad">· orario già occupato</span>':"")+"</p>"}
 /* di lato: la giornata in scala, ora per ora; l'altezza di un blocco è la sua durata */
 function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
@@ -612,7 +613,13 @@ function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4
   h+='<div class="nuovo'+(I?" imp":"")+(occ?" sopra":"")+'" style="top:'+y(t)+";height:"+alto(min)+'"><span>'+f.ora+"–"+hm(t+min)+"</span> <b>"+esc(chi)+"</b></div>";
   return'<h3'+(rosso(d)?' class="festa"':"")+">"+GG[wday(d)]+" "+ +d.slice(8)+" "+MESI[+d.slice(5,7)-1].toLowerCase()+(festa(d)?" · "+esc(festa(d)):"")+"</h3>"+'<div class="scala" style="height:'+y(al*60)+'">'+h+"</div>"}
 function aggiorna(){$("quando").innerHTML=quando();$("giorno").innerHTML=delGiorno()}
-function scegli(a,v){if(a==="dt")aEd.min=String(v);else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
+/* le quattro durate solite, più "Altro": si aggiusta a passi di 5 o 15 minuti, senza scrivere */
+var DURATE=[30,45,60,90];
+function durata(d){var altra=aEd.altro||DURATE.indexOf(d)<0;
+  return'<p class="etichetta">Durata (minuti)</p><div class="tasti durate" role="group" aria-label="Durata (minuti)">'+DURATE.map(function(v){return'<button data-a="dt" data-id="'+v+'" aria-pressed="'+(!altra&&v===d)+'">'+v+"</button>"}).join("")+'<button data-a="daltro" aria-pressed="'+altra+'">Altro</button></div>'+
+    (altra?'<div class="passi">'+[-15,-5].map(passoDurata).join("")+"<b>"+d+" min</b>"+[5,15].map(passoDurata).join("")+"</div>":"")}
+function passoDurata(v){return'<button data-a="dpiu" data-id="'+v+'">'+(v>0?"+":"−")+Math.abs(v)+"</button>"}
+function scegli(a,v){if(a==="dt"){aEd.min=String(v);aEd.altro=false}else if(a==="daltro")aEd.altro=true;else if(a==="dpiu"){aEd.altro=true;aEd.min=String(Math.max(5,Math.min(720,(+aEd.min||60)+v)))}else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
   aggiorna()}
 /* gli impegni già scritti, dal più recente, da rimettere con un tocco */
 function giaScritti(){var visti={},L=[],k;for(k=S.app.length-1;k>=0&&L.length<8;k--){var a=S.app[k],key=a.nome.trim().toLowerCase();if(imp(a)&&key&&!visti[key]){visti[key]=1;L.push(a)}}return L}
@@ -705,7 +712,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="anew")openApp()
   else if(a==="inew")openApp(null,true)
   else if(a==="aedit"){var ea=S.app.filter(function(x){return x.id===id})[0];if(ea)openApp(ea)}
-  else if(a==="ot"||a==="mt"||a==="dt")scegli(a,+id)
+  else if(a==="ot"||a==="mt"||a==="dt"||a==="daltro"||a==="dpiu")scegli(a,+id)
   else if(a==="solito"){var so=S.app.filter(function(x){return x.id===id})[0];if(so){aEd.nome=so.nome;if(!aEd.id)aEd.min=String(so.min);render()}}
   else if(a==="asave")saveApp()
   else if(a==="acancel"){aEd=null;aDel="";render()}
