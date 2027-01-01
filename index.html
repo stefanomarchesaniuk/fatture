@@ -116,7 +116,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.1";
+var VERSIONE="2027-01-01.2";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -562,7 +562,7 @@ function mese(){var l=Math.round(primo),g=dayNo(day),d=g>=l&&g<=l+6?day:dayOf(l+
 function vaiA(n){var w=$("main").querySelector(".week");if(w)w.scrollTo({left:(n-inizio)*passo(w),behavior:"smooth"})}
 /* dopo aver scelto un giorno da "Oggi" o dal calendarietto, lo si porta in vista */
 function mostra(d){day=d;var n=dayNo(addDays(d,-wday(d))),lontano=primo===null||Math.abs(n-primo)>60;
-  if(lontano)primo=n;render();if(!lontano&&(dayNo(d)<primo||dayNo(d)>primo+6))vaiA(n)}
+  if(lontano)primo=n;render();if(!lontano)vaiA(n)}
 function bill(g){return g[0].pid?'<button class="go" data-a="abill" data-id="'+g.map(function(a){return a.id}).join(" ")+'">Fattura</button>':'<button data-a="areg" data-id="'+g[0].id+'">Registra paziente</button>'}
 function row(a){var i=billed(a),off=a.st==="assente";
   return'<div class="app'+(off?" off":"")+'"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(who(a))+"</b>"+(i?'<div class="st">Fattura n. '+i.n+(i.pay?"":", non ancora pagata")+"</div>":off?'<div class="st">Assente</div>':a.st?'<div class="st">Da non fatturare</div>':!a.pid?'<div class="st w">Paziente non ancora registrato</div>':"")+'</div><div class="az">'+
