@@ -83,8 +83,9 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .week span{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .week i{font-style:normal;font-size:14px;color:var(--acc)}
 .etichetta{margin:10px 0 5px;color:var(--mut)}.tasti{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tasti.ore{grid-template-columns:repeat(7,1fr)}.tasti button{padding:8px 0;min-width:0;font-size:18px;color:var(--ink)}.tasti button.occ{background:var(--line);color:var(--mut)}.tasti button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}.scelta{font-size:19px;margin:12px 0}
-.week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}.week span.imp{color:var(--mut);font-style:italic}.app.impegno b{color:var(--mut);font-style:italic}
-@media(min-width:760px){.week button{height:150px}.week span,.week u{display:block}.week i{display:none}}
+.week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}:root{--imp:#7a2fb0;--imptint:#f1e4fb}@media(prefers-color-scheme:dark){:root{--imp:#d3a8f5;--imptint:#3a2550}}
+.week span.imp{color:var(--imp);background:var(--imptint);border-radius:4px;font-weight:600}.week i.imp{color:var(--imp)}.app.impegno b,.app.impegno .st{color:var(--imp)}.app.impegno{background:var(--imptint);border-radius:8px;padding-left:8px;padding-right:8px}
+@media(min-width:760px){.week button{height:150px;padding-left:4px;padding-right:3px}.week span,.week u{display:block}.week span{font-size:13px;letter-spacing:-.2px;margin-bottom:1px}.week i{display:none}}
 @media(max-width:640px){.nav{width:100%}.nav>:first-child{margin-left:0}.nav input{flex:1 1 0;min-width:0;padding:9px 8px}.week{margin:0 -8px 4px}.week button{padding:6px 2px;align-items:center;margin:0 2px;flex-basis:calc(100% / 7 - 4px)}.week b{align-self:center;margin-left:0}}
 .app{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding:11px 0}
 .app .ora{flex:0 0 132px;font-variant-numeric:tabular-nums}.app .chi{flex:1 1 170px;min-width:0;padding-right:8px}.app .chi b{font-size:18px}
@@ -119,7 +120,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.5";
+var VERSIONE="2027-01-01.6";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -561,7 +562,7 @@ function passo(w){return w.scrollWidth/w.children.length}
 function striscia(){var w=$("main").querySelector(".week");if(!w)return;var h="",k;
   inizio=Math.floor(primo)-RAGGIO;
   for(k=0;k<=2*RAGGIO;k++){var d=dayOf(inizio+k),D=onDay(d).filter(function(a){return a.st!=="assente"});
-    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' in agenda">● '+D.length+"</i>":"")+D.slice(0,3).map(function(a){var q=pat(a.pid);return"<span"+(imp(a)?' class="imp"':"")+">"+a.ora.replace(/^0/,"").replace(":00","")+" "+esc(q?q.cognome:a.nome)+"</span>"}).join("")+(D.length>3?"<u>+"+(D.length-3)+(D.length===4?" altro":" altri")+"</u>":"")+"</button>"}
+    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+[false,true].map(function(v){var n=D.filter(function(a){return imp(a)===v}).length;return n?"<i"+(v?' class="imp"':"")+' aria-label="'+n+(v?" impegni":" appuntamenti")+'">● '+n+"</i>":""}).join("")+D.slice(0,3).map(function(a){var q=pat(a.pid);return"<span"+(imp(a)?' class="imp"':"")+">"+a.ora+" "+esc(q?q.cognome:a.nome)+"</span>"}).join("")+(D.length>3?"<u>+"+(D.length-3)+(D.length===4?" altro":" altri")+"</u>":"")+"</button>"}
   w.innerHTML=h;w.scrollLeft=(primo-inizio)*passo(w);mese();
   w.onscroll=function(){primo=inizio+w.scrollLeft/passo(w);mese();clearTimeout(fermaT);
     /* vicino a un'estremità, a scorrimento fermo, si rigenera la striscia attorno al punto raggiunto */
