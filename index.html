@@ -129,8 +129,8 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.16";
-var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
+var VERSIONE="2027-01-01.17";
+var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n){return(n<10?"0":"")+n}
@@ -452,10 +452,10 @@ function preview(){var d=draft,p=pat(d.pid);
   var err=problems();
   $("emit").disabled=$("emitp").disabled=!!err;say(err);if(!d.pid)$("msg").className="msg info";var st=newSt(d.date||today(),S.st),c=calc(d.rows,st);$("tot").textContent=eur(c.total)+" €";$("tb").textContent=c.bollo?"(con bollo di "+eur(c.bollo)+" €)":"";$("nn").textContent=nextNo(d.date||today());
   $("prev").innerHTML=p&&d.date?paper({n:numOf(d),date:d.date,who:p,rows:d.rows,pay:d.pay,st:st}):'<div class="card st">Qui compare l\'anteprima della fattura.</div>'}
-function filtered(){return S.inv.filter(function(i){return(!flt.y||yearOf(i)===flt.y)&&(!flt.p||i.pid===flt.p)&&(!flt.m||i.date.slice(5,7)===flt.m)&&(!flt.u||(!i.pay&&!i.void))}).sort(function(a,b){return b.date.localeCompare(a.date)||b.n-a.n})}
+function filtered(){return S.inv.filter(function(i){return(!flt.y||yearOf(i)===flt.y)&&(!flt.p||i.pid===flt.p)&&(!flt.m||i.date.slice(5,7)===flt.m)&&(!flt.u||(!i.pay&&!i.void))&&(!flt.c||(!i.cons&&!i.void))}).sort(function(a,b){return b.date.localeCompare(a.date)||b.n-a.n})}
 function years(){var y={};S.inv.forEach(function(i){y[yearOf(i)]=1});y[today().slice(0,4)]=1;return Object.keys(y).sort().reverse()}
 var MESI="Gennaio Febbraio Marzo Aprile Maggio Giugno Luglio Agosto Settembre Ottobre Novembre Dicembre".split(" ");
-function filters(withP){return'<div class="row"><label>Anno<select id="flt-y">'+options([["","Tutti"]].concat(years().map(function(y){return[y,y]})),flt.y)+"</select></label>"+(withP?'<label>Mese<select id="flt-m">'+options([["","Tutti"]].concat(MESI.map(function(m,k){return[pad(k+1),m]})),flt.m)+'</select></label><label>Paziente<select id="flt-p">'+options([["","Tutti"]].concat(attivi().map(function(p){return[p.id,name(p)]}),sorted().filter(function(p){return p.nv}).map(function(p){return[p.id,name(p)+" (non viene più)"]})),flt.p)+'</select></label><label>Pagamento<select id="flt-u">'+options([["","Tutte"],["1","Solo non pagate"]],flt.u)+"</select></label>":"")+"</div>"}
+function filters(withP){return'<div class="row"><label>Anno<select id="flt-y">'+options([["","Tutti"]].concat(years().map(function(y){return[y,y]})),flt.y)+"</select></label>"+(withP?'<label>Mese<select id="flt-m">'+options([["","Tutti"]].concat(MESI.map(function(m,k){return[pad(k+1),m]})),flt.m)+'</select></label><label>Paziente<select id="flt-p">'+options([["","Tutti"]].concat(attivi().map(function(p){return[p.id,name(p)]}),sorted().filter(function(p){return p.nv}).map(function(p){return[p.id,name(p)+" (non viene più)"]})),flt.p)+'</select></label><label>Pagamento<select id="flt-u">'+options([["","Tutte"],["1","Solo non pagate"]],flt.u)+'</select></label><label>Consegna<select id="flt-c">'+options([["","Tutte"],["1","Solo non consegnate"]],flt.c)+"</select></label>":"")+"</div>"}
 var openI=null,openFrom="arch";
 function vArch(){var one=openI&&S.inv.filter(function(i){return i.id===openI})[0];if(one){$("main").innerHTML=sheet(one);return}openI=null;
   var L=filtered(),tot=L.reduce(function(a,i){return a+(i.void?0:calc(i.rows,stOf(i)).total)},0),n=L.filter(function(i){return!i.void}).length;
@@ -498,7 +498,7 @@ function vComm(){if(!flt.y)flt.y=today().slice(0,4);
   var L=S.inv.filter(function(i){return yearOf(i)===flt.y}),v=L.filter(function(i){return!i.void}),
     tot=v.reduce(function(a,i){return a+calc(i.rows,stOf(i)).total},0),unp=v.filter(function(i){return!i.pay}).length,opp=v.filter(function(i){return i.who.opp}).length;
   $("main").innerHTML='<div class="card"><h2>Per la commercialista</h2><p class="hint">Il riepilogo di tutte le fatture dell\'anno. In rosso quelle non pagate.</p>'+filters(false)+"<p>"+v.length+(v.length===1?" fattura":" fatture")+", totale <b>"+eur(tot)+" €</b><br><span"+(unp?' style="color:#d32f2f;font-weight:700"':"")+">"+unp+(unp===1?" non ancora pagata":" non ancora pagate")+"</span><br>"+opp+' con opposizione all\'invio al Sistema Tessera Sanitaria</p><p class="bar"><button class="go" data-a="rsave">Salva PDF</button> <button data-a="rprint">Stampa</button> '+(canShare()?'<button data-a="share">Invia con Mail</button> ':"")+'<button data-a="pack">Scarica fatture e riepilogo (ZIP)</button></p><div id="msg" class="msg"></div></div>'+mesi(v)+'<div style="max-width:820px;margin:0 auto;display:grid;gap:12px">'+sheets(flt.y,842)+"</div>"}
-function vSet(){$("main").innerHTML='<div class="card"><h2>Impostazioni dello studio</h2><p class="hint">Le modifiche valgono per le nuove fatture: quelle già emesse restano come sono.</p>'+field("Nome","s-nome",S.st.nome)+'<label>Righe dell\'intestazione<textarea id="s-righe" rows="5">'+esc(S.st.righe)+'</textarea></label><label>Dicitura in fondo<textarea id="s-dic" rows="3">'+esc(S.st.dicitura)+'</textarea></label><div class="row">'+field("Bollo se l'importo supera €","s-soglia",eur(S.st.soglia))+field("Importo bollo €","s-bollo",eur(S.st.bollo))+'</div><div id="msg" class="msg"></div><button class="go" data-a="ssave">Salva</button></div>'+(canWipe()?'<div class="card"><h2>Dati di prova</h2><p class="hint">Cancella pazienti, fatture e appuntamenti; prima ne salva una copia in Dropbox. Questi tasti spariscono il 1° gennaio 2027.</p><button class="q red" data-a="wipeinv">Cancella solo le fatture</button> <button class="q red" data-a="wipe">Azzera i dati di prova</button></div>':"")+'<div class="card"><h2>Copia di sicurezza</h2><p class="hint">Scarica un file con pazienti, fatture e impostazioni. Contiene dati personali: conservalo in un posto sicuro.</p><p><button class="go" data-a="bsave">Scarica copia</button></p><label>Ripristina da una copia<input type="file" id="bfile" accept=".json,application/json"></label><div id="bmsg" class="msg"></div>'+(pending?'<button data-a="brestore">Conferma: sostituisci tutto con '+pending.inv.length+" fatture e "+pending.P.length+" pazienti</button>":"")+'</div><div class="card"><h2>Dropbox</h2><p class="hint">Scollegandolo, su questo dispositivo l\'app non si apre finché non lo ricolleghi. I dati restano su Dropbox.</p><button data-a="unlink">Scollega da questo dispositivo</button></div>'}
+function vSet(){$("main").innerHTML='<div class="card"><h2>Impostazioni dello studio</h2><p class="hint">Le modifiche valgono per le nuove fatture: quelle già emesse restano come sono.</p>'+field("Nome","s-nome",S.st.nome)+'<label>Righe dell\'intestazione<textarea id="s-righe" rows="5">'+esc(S.st.righe)+'</textarea></label><label>Dicitura in fondo<textarea id="s-dic" rows="3">'+esc(S.st.dicitura)+'</textarea></label><div class="row">'+field("Bollo se l'importo supera €","s-soglia",eur(S.st.soglia))+field("Importo bollo €","s-bollo",eur(S.st.bollo))+'</div><div id="msg" class="msg"></div><button class="go" data-a="ssave">Salva</button></div>'+(canWipe()?'<div class="card"><h2>Dati di prova</h2><p class="hint">Cancella le fatture dell\'app e i loro PDF in Dropbox; la numerazione riparte da 1. Pazienti e appuntamenti restano. Questo tasto sparisce domani.</p><button class="q red" data-a="wipeinv">Cancella le fatture di prova</button></div>':"")+'<div class="card"><h2>Copia di sicurezza</h2><p class="hint">Scarica un file con pazienti, fatture e impostazioni. Contiene dati personali: conservalo in un posto sicuro.</p><p><button class="go" data-a="bsave">Scarica copia</button></p><label>Ripristina da una copia<input type="file" id="bfile" accept=".json,application/json"></label><div id="bmsg" class="msg"></div>'+(pending?'<button data-a="brestore">Conferma: sostituisci tutto con '+pending.inv.length+" fatture e "+pending.P.length+" pazienti</button>":"")+'</div><div class="card"><h2>Dropbox</h2><p class="hint">Scollegandolo, su questo dispositivo l\'app non si apre finché non lo ricolleghi. I dati restano su Dropbox.</p><button data-a="unlink">Scollega da questo dispositivo</button></div>'}
 /* ---------- copia di sicurezza ---------- */
 var pending=null;
 function valid(d){
@@ -689,12 +689,17 @@ function redo(id){var v;tx(function(data){v=data.inv.filter(function(x){return x
     if(!problems())say("Fattura n. "+v.n+" annullata. Correggi questa e premi Emetti.",1);
     return store(v)}).catch(function(e){render();problem(e)})}
 /* azzeramento dei dati di prova: il tasto esiste solo fino al 31/12/2026 */
-function canWipe(){return today()<"2027-01-01"}
-function wipe(soloFatture){
+function canWipe(){return today()<="2027-01-01"}
+/* solo i PDF con il nome che dà l'app, dentro Fatture/anno: nient'altro viene toccato */
+var PDF_APP=/^\/fatture\/20\d\d\/Fattura \d{2,} del 20\d\d-\d\d-\d\d [^\/]*\.pdf$/i;
+function cancellaPdf(){return DB.list("/Fatture").then(function(L){
+  return L.filter(function(p){return PDF_APP.test(p)}).reduce(function(c,p){return c.then(function(){return DB.remove(p)})},Promise.resolve())})}
+function wipe(soloFatture){var pdfOk=true;
   fetchData().then(function(f){return DB.write("/Copie/prima dell'azzeramento "+Date.now()+".json",f.text,"add")})
   .then(function(){return tx(function(data){data.inv=[];
     if(soloFatture)data.app.forEach(function(a){a.inv=""});else{data.P=[];data.app=[]}})})
-  .then(function(){draft=null;editing=null;aEd=null;openI=null;pending=null;flt={y:"",p:"",m:"",u:""};render();say(soloFatture?"Fatture cancellate. Pazienti e appuntamenti sono rimasti.":"Dati di prova cancellati.",1)}).catch(problem)}
+  .then(function(){return cancellaPdf().catch(function(){pdfOk=false})})
+  .then(function(){draft=null;editing=null;aEd=null;openI=null;pending=null;flt={y:"",p:"",m:"",u:""};render();say(!pdfOk?"Fatture cancellate dall'app, ma non sono riuscito a cancellare i PDF in Dropbox.":soloFatture?"Fatture e PDF cancellati. Pazienti e appuntamenti sono rimasti.":"Dati di prova cancellati.",pdfOk)}).catch(problem)}
 function changeInvoice(id,change,after){var v;tx(function(data){v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");change(v)})
   .then(function(){if(draft&&draft.done&&draft.done.id===id)draft.done=v;payEdit=null;editing=null;render();if(after)say(after,1);return store(v)}).catch(function(e){render();problem(e)})}
 /* calendario: dito e trackpad scorrono da soli; il mouse si può trascinare */
@@ -738,7 +743,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="addrow"){draft.rows.push({desc:"",qty:1,price:0});render()}
   else if(a==="delrow"){draft.rows.pop();render()}
   else if(a==="pdf"){if(touch&&canShare())sharePdf(i);else offer(pdfName(i),pdf(i))}
-  else if(a==="zip")offer("Fatture"+(flt.y?" "+flt.y:"")+(flt.m?" "+MESI[+flt.m-1]:"")+(flt.u?" non pagate":"")+".zip",zip(filtered().filter(function(x){return!x.void}).map(function(x){return{name:yearOf(x)+"/"+clean(name(x.who).replace(/\//g,"-"))+"/"+pdfName(x),data:pdf(x)}})))
+  else if(a==="zip")offer("Fatture"+(flt.y?" "+flt.y:"")+(flt.m?" "+MESI[+flt.m-1]:"")+(flt.u?" non pagate":"")+(flt.c?" non consegnate":"")+".zip",zip(filtered().filter(function(x){return!x.void}).map(function(x){return{name:yearOf(x)+"/"+clean(name(x.who).replace(/\//g,"-"))+"/"+pdfName(x),data:pdf(x)}})))
   else if(a==="iopen"){openFrom=tab;openI=id;tab="arch";payEdit=null;render();window.scrollTo(0,0)}
   else if(a==="iback"){openI=null;payEdit=null;tab=openFrom;render()}
   else if(a==="void"){if(sure(b,"Conferma: annulla la fattura","La fattura resta in archivio con la scritta ANNULLATA e le sue sedute tornano da fatturare. Se serve, si può ripristinare. Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=true},"Fattura annullata.")}
@@ -837,7 +842,7 @@ document.addEventListener("keydown",function(e){var box={"p-citta":"sug","p-via"
 document.addEventListener("change",function(e){var t=e.target;
   if(t.id==="bfile"){if(t.files[0])readBackup(t.files[0]);return}
   if(t.id==="a-go"){if(t.value)mostra(t.value);return}
-  if(/^flt-[ypmu]$/.test(t.id)){flt[t.id.slice(4)]=t.value;return render()}
+  if(/^flt-[ypmuc]$/.test(t.id)){flt[t.id.slice(4)]=t.value;return render()}
   if(t.dataset.cons){var id=t.dataset.cons,si=t.checked;return void tx(function(data){var v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");v.cons=si}).then(function(){if(draft&&draft.done&&draft.done.id===id)draft.done=S.inv.filter(function(x){return x.id===id})[0];render()}).catch(function(e){render();problem(e)})}
   if(t.dataset.pay){var pay=t.value;return changeInvoice(t.dataset.pay,function(v){v.pay=pay},"Pagamento aggiornato. Se avevi già consegnato il PDF, scaricalo di nuovo.")}
   onInput(e)});

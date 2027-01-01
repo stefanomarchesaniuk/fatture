@@ -32,7 +32,16 @@ var DB=(function(){
         if(r.status===409&&t.indexOf("not_found")>=0)throw fail("notfound","File non trovato.");
         if(r.status===409&&t.indexOf("conflict")>=0)throw fail("conflict","Il file è cambiato nel frattempo.");
         throw fail("dropbox","Dropbox ha risposto con un errore ("+r.status+").")})})}
+  function rpc(route,a){return bearer().then(function(t){
+      return net("https://api.dropboxapi.com/2/files/"+route,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify(a)})}).then(function(r){
+      if(r.ok)return r.json();
+      return r.text().then(function(t){throw fail(r.status===409&&t.indexOf("not_found")>=0?"notfound":"dropbox","Dropbox ha risposto con un errore ("+r.status+").")})})}
+  /* tutti i file di una cartella, sottocartelle comprese */
+  function list(path){var out=[];
+    function page(j){j.entries.forEach(function(e){if(e[".tag"]==="file")out.push(e.path_display)});return j.has_more?rpc("list_folder/continue",{cursor:j.cursor}).then(page):out}
+    return rpc("list_folder",{path:path,recursive:true}).then(page,function(e){if(e.code==="notfound")return out;throw e})}
   return{
+    list:list, remove:function(path){return rpc("delete_v2",{path:path}).catch(function(e){if(e.code!=="notfound")throw e})},
     key:key, setKey:function(k){set(KEYK,k.trim());set(VER,null)},
     linked:function(){return!!(key()&&get(TOK))}, authUrl:authUrl, connect:connect,
     unlink:function(){set(TOK,null);access=null},
