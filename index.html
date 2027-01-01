@@ -78,6 +78,7 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .week button{flex:0 0 calc(100% / 7 - 6px);min-width:0;margin:0 3px;padding:7px 7px 9px;text-align:left;font-size:15px;font-weight:400;color:var(--ink);display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .week em{font-style:normal;color:var(--mut)}.week b{align-self:flex-start;font-size:19px;line-height:32px;min-width:32px;border-radius:16px;text-align:center;margin:1px 0 3px -5px}
 .week .oggi b{background:var(--acc);color:var(--accink)}
+.week .festa em,.week .festa b{color:var(--red)}.week .festa.oggi b{background:var(--red);color:var(--card)}h2.festa{color:var(--red)}
 .week .on{background:var(--tint);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .week span{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .week i{font-style:normal;font-size:14px;color:var(--acc)}
@@ -116,7 +117,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.2";
+var VERSIONE="2027-01-01.3";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -536,11 +537,16 @@ function toBill(pid){return S.app.filter(function(a){return a.pid===pid&&!a.st&&
 function who(a){var p=pat(a.pid);return p?name(p):a.nome||"?"}
 function onDay(d){return S.app.filter(function(a){return a.date===d}).sort(byTime)}
 var GG="Lunedì Martedì Mercoledì Giovedì Venerdì Sabato Domenica".split(" ");
+/* festività nazionali italiane (il 4 ottobre dal 2026, legge 151/2025); le domeniche sono rosse a parte */
+var FISSE={"01-01":"Capodanno","01-06":"Epifania","04-25":"Festa della Liberazione","05-01":"Festa del Lavoro","06-02":"Festa della Repubblica","08-15":"Ferragosto","10-04":"San Francesco","11-01":"Ognissanti","12-08":"Immacolata","12-25":"Natale","12-26":"Santo Stefano"};
+function pasqua(y){var a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return y+"-"+pad(Math.floor(n/31))+"-"+pad(n%31+1)}
+function festa(d){var md=d.slice(5),p=pasqua(+d.slice(0,4));if(md==="10-04"&&d<"2026")return"";return d===p?"Pasqua":d===addDays(p,1)?"Lunedì dell'Angelo":FISSE[md]||""}
+function rosso(d){return wday(d)===6||!!festa(d)}
 function vAg(){if(aEd)return vApp();
   var L=onDay(day),groups=[],by={};
   if(primo===null)primo=dayNo(addDays(day,-wday(day)));
   S.app.filter(function(a){return!a.st&&isPast(a)&&!billed(a)}).sort(byTime).forEach(function(a){var key=a.pid||"?"+a.nome;if(!by[key]){by[key]=[];groups.push(by[key])}by[key].push(a)});
-  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card"><div class="head"><h2>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+'</h2><button class="go" data-a="anew">Nuovo appuntamento</button></div><div id="msg" class="msg"></div>'+
+  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card"><div class="head"><h2'+(rosso(day)?' class="festa"':"")+'>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+(festa(day)?" · "+esc(festa(day)):"")+'</h2><button class="go" data-a="anew">Nuovo appuntamento</button></div><div id="msg" class="msg"></div>'+
     (L.length?L.map(row).join(""):'<p class="st" style="margin:0">Nessun appuntamento.</p>')+"</div>"+
     (groups.length?'<div class="card"><h2>Da fatturare</h2>'+groups.map(function(g){return'<div class="app"><div class="chi"><b>'+esc(who(g[0]))+'</b><div class="st">'+(g.length>1?g.length+" sedute: ":"")+g.map(function(a){return iso2it(a.date).slice(0,a.date.slice(0,4)===today().slice(0,4)?5:10)}).join(", ")+'</div></div><div class="az">'+bill(g)+"</div></div>"}).join("")+"</div>":"")+"</div>";
   striscia()}
@@ -552,7 +558,7 @@ function passo(w){return w.scrollWidth/w.children.length}
 function striscia(){var w=$("main").querySelector(".week");if(!w)return;var h="",k;
   inizio=Math.floor(primo)-RAGGIO;
   for(k=0;k<=2*RAGGIO;k++){var d=dayOf(inizio+k),D=onDay(d).filter(function(a){return a.st!=="assente"});
-    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+'">'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' appuntamenti">● '+D.length+"</i>":"")+D.map(function(a){return"<span>"+a.ora+" "+esc(who(a))+"</span>"}).join("")+"</button>"}
+    h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+(D.length?'<i aria-label="'+D.length+' appuntamenti">● '+D.length+"</i>":"")+D.map(function(a){return"<span>"+a.ora+" "+esc(who(a))+"</span>"}).join("")+"</button>"}
   w.innerHTML=h;w.scrollLeft=(primo-inizio)*passo(w);mese();
   w.onscroll=function(){primo=inizio+w.scrollLeft/passo(w);mese();clearTimeout(fermaT);
     /* vicino a un'estremità, a scorrimento fermo, si rigenera la striscia attorno al punto raggiunto */
