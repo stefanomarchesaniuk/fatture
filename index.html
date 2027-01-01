@@ -83,6 +83,8 @@ td{border:0;padding:3px 14px 3px 0}td.n{order:-1;flex:1 0 100%}td:last-child{mar
 .week span{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .week i{font-style:normal;font-size:14px;color:var(--acc)}
 .etichetta{margin:10px 0 5px;color:var(--mut)}.tasti{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tasti.ore{grid-template-columns:repeat(7,1fr)}.tasti button{padding:8px 0;min-width:0;font-size:18px;color:var(--ink)}.tasti button.occ{background:var(--line);color:var(--mut)}.tasti button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}.scelta{font-size:19px;margin:12px 0}
+.conlato{display:flex;flex-direction:column}.conlato aside{order:-1;margin-bottom:14px}.conlato h3{margin:0 0 8px;font-size:19px}h3.festa{color:var(--red)}.conlato ul{list-style:none;margin:0;padding:0}.conlato li{padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px}.conlato li span{display:block;font-size:15px;color:var(--mut)}.conlato li.imp{background:var(--imptint);border-color:transparent}.conlato li.imp b{color:var(--imp)}.conlato li.nuovo{border:2px dashed var(--acc)}.conlato li.nuovo b{color:var(--acc)}.conlato li.nuovo.sopra{border-color:var(--warn)}.conlato li.nuovo.sopra b{color:var(--warn)}
+@media(min-width:760px){.conlato{flex-direction:row;align-items:flex-start}.conlato .modulo{flex:1 1 0;min-width:0}.conlato aside{order:0;flex:0 0 260px;margin:0 0 0 18px;position:sticky;top:12px}}
 .week u{display:none;text-decoration:none;font-size:14px;color:var(--mut)}:root{--imp:#7a2fb0;--imptint:#f1e4fb}@media(prefers-color-scheme:dark){:root{--imp:#d3a8f5;--imptint:#3a2550}}
 .week span.imp{color:var(--imp);background:var(--imptint);border-radius:4px;font-weight:600}.week i.imp{color:var(--imp)}.app.impegno b,.app.impegno .st{color:var(--imp)}.app.impegno{background:var(--imptint);border-radius:8px;padding-left:8px;padding-right:8px}
 @media(min-width:760px){.week button{height:150px;padding-left:4px;padding-right:3px}.week span,.week u{display:block}.week span{font-size:13px;letter-spacing:-.2px;margin-bottom:1px}.week i{display:none}}
@@ -120,7 +122,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.6";
+var VERSIONE="2027-01-01.7";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -591,16 +593,24 @@ function quando(){var f=aEd,t=toMin(f.ora),h=Math.floor(t/60),m=t%60,d=+f.min||6
     tasti("Minuti","","mt",[0,15,30,45],m,function(v){return":"+pad(v)},function(v){return occupato(h*60+v,d)})+
     tasti("Durata (minuti)","","dt",[30,45,60,90],d,String)+
     '<p class="scelta">Dalle <b>'+f.ora+"</b> alle <b>"+hm(t+d)+"</b>"+(occupato(t,d)?' <span class="hint bad">· orario già occupato</span>':"")+"</p>"}
+/* di lato: che cosa c'è già nel giorno scelto, con l'orario che si sta scegliendo al suo posto */
+function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
+  var L=onDay(d).filter(function(a){return a.id!==f.id&&a.st!=="assente"}),
+    righe=L.map(function(a){return{ora:a.ora,h:'<li'+(imp(a)?' class="imp"':"")+"><span>"+a.ora+" – "+hm(toMin(a.ora)+a.min)+"</span><b>"+esc(who(a))+"</b></li>"}});
+  righe.push({ora:f.ora,h:'<li class="nuovo'+(occupato(t,min)?" sopra":"")+'"><span>'+f.ora+" – "+hm(t+min)+"</span><b>"+(occupato(t,min)?"Si sovrappone":"← qui")+"</b></li>"});
+  righe.sort(function(a,b){return a.ora.localeCompare(b.ora)});
+  return'<h3'+(rosso(d)?' class="festa"':"")+">"+GG[wday(d)]+" "+ +d.slice(8)+" "+MESI[+d.slice(5,7)-1].toLowerCase()+(festa(d)?" · "+esc(festa(d)):"")+"</h3>"+(L.length?"":'<p class="st">Giornata libera.</p>')+"<ul>"+righe.map(function(r){return r.h}).join("")+"</ul>"}
+function aggiorna(){$("quando").innerHTML=quando();$("giorno").innerHTML=delGiorno()}
 function scegli(a,v){if(a==="dt")aEd.min=String(v);else{var t=toMin(aEd.ora);aEd.ora=hm(a==="ot"?v*60+t%60:t-t%60+v);aEd.oraMia=true}
-  $("quando").innerHTML=quando()}
+  aggiorna()}
 function vApp(){var f=aEd,o=f.id?S.app.filter(function(a){return a.id===f.id})[0]:null,seg=o?following(S,o).length:0,p=pat(f.pid),L=attivi();if(p&&p.nv)L.push(p);
   var I=f.st==="imp",cosa=I?"impegno":"appuntamento";
-  $("main").innerHTML='<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome"'):'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
+  $("main").innerHTML='<div class="card conlato"><div class="modulo"><h2>'+(f.id?"Modifica "+cosa:I?"Nuovo impegno personale":"Nuovo appuntamento")+'</h2>'+(I?field("Che impegno è","a-nome",f.nome,'data-f="nome"'):'<label>Paziente<select data-f="pid">'+options([["","Scegli il paziente…"],["*","Non ancora registrato: scrivo il nome"]].concat(L.map(function(q){return[q.id,name(q)]})),f.pid)+"</select></label>"+
     (f.pid==="*"?field("Nome e cognome","a-nome",f.nome,'data-f="nome"'):""))+
     '<div class="row">'+field("Giorno","a-date",f.date,'type="date" data-f="date"')+"</div>"+'<div id="quando">'+quando()+"</div>"+
     (f.id?(I?"":'<label>Stato<select data-f="st">'+options([["","Normale"],["assente","Il paziente non è venuto"],["no","Da non fatturare"]],f.st)+"</select></label>")+(seg?'<label>Le modifiche valgono per<select data-f="dopo">'+options([["","Solo questo "+cosa],["si","Questo e i successivi ("+seg+")"]],f.dopo)+"</select></label>":""):
       '<div class="row"><label>Si ripete<select data-f="rip">'+options([["0","No"],["7","Ogni settimana"],["14","Ogni due settimane"]],f.rip)+"</select></label>"+(f.rip!=="0"?field("Fino al","a-fino",f.fino,'type="date" data-f="fino"'):"")+"</div>")+
-    '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="asave">Salva</button><button data-a="acancel">Indietro</button>'+(f.id?'</p><p class="end" style="margin-bottom:0"><button class="q red" data-a="adel" data-id="uno">'+(aDel==="uno"?"Conferma: elimina":"Elimina "+cosa)+"</button>"+(seg?'<button class="q red" data-a="adel" data-id="tutti">'+(aDel==="tutti"?"Conferma: elimina "+(seg+1)+(I?" impegni":" appuntamenti"):"Elimina questo e i successivi")+"</button>":""):"")+"</p></div>"}
+    '<div id="msg" class="msg"></div><p class="bar"><button class="go" data-a="asave">Salva</button><button data-a="acancel">Indietro</button>'+(f.id?'</p><p class="end" style="margin-bottom:0"><button class="q red" data-a="adel" data-id="uno">'+(aDel==="uno"?"Conferma: elimina":"Elimina "+cosa)+"</button>"+(seg?'<button class="q red" data-a="adel" data-id="tutti">'+(aDel==="tutti"?"Conferma: elimina "+(seg+1)+(I?" impegni":" appuntamenti"):"Elimina questo e i successivi")+"</button>":""):"")+'</p></div><aside id="giorno">'+delGiorno()+"</aside></div>"}
 /* oggi: il primo buco libero a partire da adesso (al quarto d'ora); altri giorni: dopo l'ultimo appuntamento, o alle 9 */
 function oraProposta(d,min){var L=onDay(d).filter(function(a){return a.st!=="assente"}),z=L.filter(function(a){return!imp(a)}).pop();
   var t=d===today()?Math.ceil(toMin(nowHM())/15)*15:z?toMin(z.ora)+z.min:9*60;
@@ -767,7 +777,7 @@ function onInput(e){var t=e.target,id=t.id||"",m;
     if(t.dataset.f==="ora")aEd.oraMia=true;
     /* nuovo appuntamento: cambiando giorno cambia anche l'ora proposta, se non l'ha già scelta lei */
     if(t.dataset.f==="date"&&was!==t.value&&!aEd.id&&!aEd.oraMia&&/^\d{4}-/.test(t.value)){aEd.ora=oraProposta(t.value,+aEd.min||60)}
-    if(t.dataset.f==="date"&&was!==t.value&&/^\d{4}-/.test(t.value))$("quando").innerHTML=quando();
+    if(t.dataset.f==="date"&&was!==t.value&&/^\d{4}-/.test(t.value))aggiorna();
     if(was!==t.value&&/^(pid|rip)$/.test(t.dataset.f))render();return}
   if(id==="q"){var q=t.value.toLowerCase();["pt","pv"].forEach(function(k){if($(k))[].slice.call($(k).rows,1).forEach(function(r){r.style.display=r.cells[0].textContent.toLowerCase().indexOf(q)<0&&r.cells[1].textContent.toLowerCase().indexOf(q)<0?"none":""})});if($("nv"))$("nv").open=!!q||nvOpen;return}
   if(inModulo()||(tab==="paz"&&editing)){if(id==="p-via"){if(e.type==="input")viaLive();return}if(id==="p-civ"){if(e.type==="input")civLive();return}if(id==="p-citta"){if(e.type==="input")cityLive()}else if(id==="p-prov"){e.type==="input"&&cityHint()}else if(id==="p-fg"){$("fgbox").hidden=$("fgh").hidden=!t.value}else if(/^p-(cf|cognome|nome|sig)$/.test(id))cfLive();return}
