@@ -9,7 +9,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#12171e;--card:#1b222b;--ink:#e8edf3;--mut:#9eabba;--line:#323d4a;--acc:#8fb8f2;--accink:#0d1a2c;--tint:#25364e;--warn:#f3b26b;--red:#ff8a80;--ok:#7fd3a7;--oktint:#1d3a2c;--redtint:#45211f}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
-.wrap{max-width:1120px;margin:0 auto;padding:16px 16px 96px}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 16px 110px;padding-top:calc(16px + env(safe-area-inset-top))}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:9px 13px;min-height:44px}
 button{cursor:pointer;color:var(--acc);font-weight:500}
 button.go{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
@@ -20,22 +20,18 @@ button.red{color:var(--red)}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-/* in alto ciò che si usa ogni giorno, in basso il resto */
-#nav{display:flex;margin:0 -5px 16px}
-#nav button{flex:1 1 0;margin:0 5px;min-height:58px;font-size:19px;font-weight:600;display:flex;align-items:center;justify-content:center}
-#nav svg{width:26px;height:26px;margin-right:10px}
-#nav button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
-#nav2{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 6px;padding-bottom:calc(4px + env(safe-area-inset-bottom));z-index:5}
-#nav2 button{border:0;background:none;color:var(--mut);font-size:15px;display:flex;align-items:center;justify-content:center;min-height:46px;margin:0 6px}
-#nav2 svg{margin-right:7px}
-#nav2 button.on{color:var(--acc);background:var(--tint);font-weight:600}
-@media(max-width:640px){#nav button{font-size:17px;padding:9px 6px}#nav2 button{flex:1 1 0;flex-direction:column;font-size:12px;padding:3px 0;margin:0;min-height:50px}#nav2 svg{margin:0 0 1px}#nav2 button.on{font-weight:500}}
-@media(max-width:400px){#nav2 button{font-size:10.5px}}
+/* tutto in un'unica barra in basso, sempre a portata di mano */
+#nav2{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 6px;padding-bottom:calc(4px + env(safe-area-inset-bottom));z-index:6}
+#nav2 button{flex:1 1 0;max-width:180px;border:0;background:none;color:var(--mut);font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;margin:0 2px;padding:4px 0}
+#nav2 svg{width:26px;height:26px;margin-bottom:2px}
+#nav2 button.on{color:var(--accink);background:var(--acc);font-weight:600}
+@media(max-width:640px){#nav2 button{font-size:12.5px;min-height:54px}}
+@media(max-width:400px){#nav2 button{font-size:11.5px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
 .row>.voce{flex:3 1 230px}@media(max-width:640px){.row>.voce{flex:1 1 80%}}
 #nuova-v{display:block;width:calc(100% - 24px);margin:12px auto}
 @media print{#nuova-v{display:none}}
-body[data-paziente] #nav,body[data-paziente] #nav2,body[data-paziente] #nuova-v{display:none}
+body[data-paziente] #nav2,body[data-paziente] #nuova-v{display:none}
 .head.fissa{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);margin:-18px -18px 14px;padding:10px 18px;border-radius:10px 10px 0 0;flex-wrap:nowrap}.fissa h2{min-width:0}button.chiudi{flex:0 0 auto;font-weight:600;border-color:var(--acc)}
 h2{font-size:22px;line-height:1.25;margin:0 0 14px}
 h3{font-size:17px;margin:22px 0 10px}
@@ -123,11 +119,10 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 </style></head><body>
 <div class="wrap">
 <p id="top" role="status"></p>
-<nav id="nav"></nav>
 <main id="main"></main>
 </div>
 <div id="print"></div>
-<nav id="nav2" aria-label="Altre sezioni"></nav>
+<nav id="nav2" aria-label="Sezioni"></nav>
 <div id="busy" role="status"><span>Salvo su Dropbox…</span></div>
 <script src="config.js"></script>
 <script src="dropbox.js"></script>
@@ -136,7 +131,7 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-02.2";
+var VERSIONE="2027-01-02.3";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -252,7 +247,7 @@ function refresh(){if(!DB.linked())return vLink();
 var visto="",daRidisegnare=false;
 /* un modulo aperto o un campo in uso non va ridisegnato */
 function writing(){var a=document.activeElement;return!!(inModulo()||aEd||(tab==="paz"&&editing)||tab==="imp"||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)))}
-function vLink(msg){S=null;$("nav").innerHTML=$("nav2").innerHTML="";top_(msg);
+function vLink(msg){S=null;$("nav2").innerHTML="";top_(msg);
   var k=DB.key();
   $("main").innerHTML='<div class="card"><h2>Collega Dropbox</h2><p>Si fa una volta sola su ogni dispositivo.</p>'+(DROPBOX_KEY?"":field("App key di Dropbox","k",k,'autocomplete="off"')+'<p><button data-a="key">Usa questa chiave</button></p>')+
     (k?'<p>1. <a id="auth" target="_blank" rel="noopener">Apri Dropbox</a>, premi Consenti e copia il codice.</p>'+field("2. Incolla qui il codice","code","",'autocomplete="off"')+'<button class="go" data-a="connect">Collega</button>':"")+'<div id="msg" class="msg"></div></div>';
@@ -370,9 +365,8 @@ function clean(s){return s.replace(/[\/\\:*?"<>|]/g,"").trim()}
 function pdfName(i){return"Fattura "+pad(i.n)+" del "+i.date+" "+clean(label(i.who))+(i.void?" ANNULLATA":"")+".pdf"}
 
 /* ---------- schermate ---------- */
-var TABS=[["ag","Agenda",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],["nuova","Nuova fattura",'<path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M12 12v6M9 15h6"/>']],
-  TABS2=[["arch","Archivio",'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>'],["paz","Pazienti",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6.500 8-6.500s8 2.500 8 6.500"/>'],["comm","Commercialista",'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.500 7h7M8.500 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01"/>'],["imp","Impostazioni",'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>']];
-function tabs(L){return L.map(function(t){return'<button data-tab="'+t[0]+'"'+(tab===t[0]?' class="on" aria-current="page"':"")+'><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+t[2]+"</svg>"+t[1]+"</button>"}).join("")}
+var TABS=[["ag","Agenda",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],["paz","Pazienti",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6.500 8-6.500s8 2.500 8 6.500"/>'],["arch","Fatture",'<path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M12 12v6M9 15h6"/>'],["comm","Commercialista",'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.500 7h7M8.500 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01"/>'],["imp","Altro",'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>']];
+function tabs(L){var qui=tab==="nuova"?"arch":tab;return L.map(function(t){return'<button data-tab="'+t[0]+'"'+(qui===t[0]?' class="on" aria-current="page"':"")+'><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+t[2]+"</svg>"+t[1]+"</button>"}).join("")}
 /* conferma con un secondo tocco sullo stesso tasto, senza ridisegnare (non si perde ciò che si è scritto) */
 var armed=null;
 function disarm(){if(armed){armed.b.textContent=armed.t;armed=null;say("")}}
@@ -426,8 +420,9 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)batt
 function render(){armed=null;
   document.body.toggleAttribute("data-paziente",inModulo());
   if(inModulo())return vModulo();
-  $("nav").innerHTML=tabs(TABS);$("nav2").innerHTML=tabs(TABS2)+'<button data-a="guida"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.700M12 17h.01"/></svg>Guida</button>';
-  ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]()}
+  $("nav2").innerHTML=tabs(TABS);
+  ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]();
+  if(tab==="imp")$("main").insertAdjacentHTML("afterbegin",'<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>Guida</h2><button class="go" data-a="guida">Apri la guida</button></div>')}
 /* prestazioni ricorrenti: [singolare, plurale] */
 var VOCI=[["Seduta psicoterapeutica individuale","Sedute psicoterapeutiche individuali"],["Somministrazione, scoring e interpretazione test"],["Colloquio di restituzione"]];
 function voce(t){for(var i=0;i<VOCI.length;i++)if(VOCI[i].indexOf(t)>=0)return i;return-1}
@@ -455,7 +450,7 @@ function vNew(){
   preview()}
 /* una fattura già emessa, con tutte le azioni possibili */
 function sheet(i,intro){var c=calc(i.rows,stOf(i)),nuova=tab==="nuova";
-  return'<div class="cols"><div>'+(nuova?"":'<p style="margin:0 0 8px"><button class="q" data-a="iback">‹ '+(openFrom==="ag"?"Agenda":"Archivio")+"</button></p>")+'<div class="card">'+(intro||"")+'<div class="head"><h2>Fattura n. '+i.n+"</h2>"+(i.void?'<span class="tag no">Annullata</span>':"")+"</div><dl><dt>Paziente</dt><dd><b>"+esc(name(i.who))+"</b></dd><dt>Data</dt><dd>"+iso2it(i.date)+"</dd><dt>Totale</dt><dd>"+eur(c.total)+" €</dd>"+(i.void?"":"<dt>Pagamento</dt><dd>"+paySel(i)+'</dd><dt>Consegna</dt><dd><label class="cons"><input type="checkbox" data-cons="'+i.id+'"'+(i.cons?" checked":"")+'> <span>Consegnata al paziente</span></label></dd>')+'</dl><p class="bar"><button class="go" data-a="print" data-id="'+i.id+'">Stampa</button><button data-a="pdf" data-id="'+i.id+'">PDF</button>'+(nuova?'<button data-a="again">Nuova fattura</button><button data-tab="ag">Torna all\'agenda</button>':"")+'</p><div id="msg" class="msg"></div><div class="end">'+
+  return'<div class="cols"><div>'+(nuova?"":'<p style="margin:0 0 8px"><button class="q" data-a="iback">‹ '+(openFrom==="ag"?"Agenda":"Fatture")+"</button></p>")+'<div class="card">'+(intro||"")+'<div class="head"><h2>Fattura n. '+i.n+"</h2>"+(i.void?'<span class="tag no">Annullata</span>':"")+"</div><dl><dt>Paziente</dt><dd><b>"+esc(name(i.who))+"</b></dd><dt>Data</dt><dd>"+iso2it(i.date)+"</dd><dt>Totale</dt><dd>"+eur(c.total)+" €</dd>"+(i.void?"":"<dt>Pagamento</dt><dd>"+paySel(i)+'</dd><dt>Consegna</dt><dd><label class="cons"><input type="checkbox" data-cons="'+i.id+'"'+(i.cons?" checked":"")+'> <span>Consegnata al paziente</span></label></dd>')+'</dl><p class="bar"><button class="go" data-a="print" data-id="'+i.id+'">Stampa</button><button data-a="pdf" data-id="'+i.id+'">PDF</button>'+(nuova?'<button data-a="again">Nuova fattura</button><button data-tab="ag">Torna all\'agenda</button>':"")+'</p><div id="msg" class="msg"></div><div class="end">'+
     (i.void?'<button class="q" data-a="unvoid" data-id="'+i.id+'">Ripristina fattura</button>':'<button class="q" data-a="redo" data-id="'+i.id+'">Annulla e rifai</button><button class="q red" data-a="void" data-id="'+i.id+'">Annulla fattura</button>')+'</div></div></div><div class="side">'+paper(i)+"</div></div>"}
 /* sedute in agenda non ancora fatturate del paziente scelto */
 function sedute(d){var L=d.pid?toBill(d.pid):[];d.app=d.app.filter(function(id){return L.some(function(a){return a.id===id})});
@@ -489,7 +484,7 @@ function filters(withP){return'<div class="row"><label>Anno<select id="flt-y">'+
 var openI=null,openFrom="arch";
 function vArch(){var one=openI&&S.inv.filter(function(i){return i.id===openI})[0];if(one){$("main").innerHTML=sheet(one);return}openI=null;
   var L=filtered(),tot=L.reduce(function(a,i){return a+(i.void?0:calc(i.rows,stOf(i)).total)},0),n=L.filter(function(i){return!i.void}).length;
-  $("main").innerHTML='<div class="card"><div class="head"><h2>Archivio</h2><button data-a="zip"'+(n?"":" disabled")+">Scarica i PDF in elenco</button></div>"+filters(true)+'<p style="margin:4px 0 8px"><b>'+n+(n===1?" fattura":" fatture")+"</b>, totale <b>"+eur(tot)+' €</b></p><div id="msg" class="msg"></div>'+
+  $("main").innerHTML='<div class="card"><div class="head"><h2>Fatture</h2><div><button class="go" data-a="fnew">Nuova fattura</button> <button data-a="zip"'+(n?"":" disabled")+">Scarica i PDF in elenco</button></div></div>"+filters(true)+'<p style="margin:4px 0 8px"><b>'+n+(n===1?" fattura":" fatture")+"</b>, totale <b>"+eur(tot)+' €</b></p><div id="msg" class="msg"></div>'+
     (L.length?'<table><tr><th>N.</th><th>Data</th><th>Paziente</th><th class="r">Totale</th><th>Pagamento</th><th>Consegnata</th><th></th></tr>'+L.map(function(i){return'<tr data-a="iopen" data-id="'+i.id+'"'+(i.void?' class="void"':"")+'><td class="nw">'+i.n+'</td><td class="nw">'+iso2it(i.date)+'</td><td class="n"><button class="name" data-a="iopen" data-id="'+i.id+'">'+esc(name(i.who))+'</button></td><td class="r">'+eur(calc(i.rows,stOf(i)).total)+" €</td><td>"+(i.void?'<span class="tag no">Annullata</span>':i.pay?'<span class="tag">'+esc(i.pay)+"</span>":paySel(i))+'</td><td>'+(i.void?"":'<label class="cons"><input type="checkbox" data-cons="'+i.id+'"'+(i.cons?" checked":"")+'> <span>Consegnata</span></label>')+'</td><td><button class="q" data-a="print" data-id="'+i.id+'">Stampa</button></td></tr>'}).join("")+"</table>":'<p class="st">Nessuna fattura con questi filtri.</p>')+"</div>"}
 function vPat(){var p=editing&&editing!=="new"?pat(editing):null;
   if(editing){var old=p,compilata=!old&&modulo&&newId===modId;p=p||(compilata?Object.assign({tariffa:6000},modulo.dati):{sig:"Sig.ra",cognome:"",nome:"",via:"",citta:"",prov:"",cf:"",tariffa:6000,opp:false});
@@ -517,7 +512,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&tab==="paz"
 function hasInv(d,id){return d.inv.some(function(i){return i.pid===id})}
 function later(id){return S.app.filter(function(a){return a.pid===id&&!isPast(a)}).length}
 function patTable(id,list){return'<table id="'+id+'"><tr><th>Nome</th><th>Codice fiscale</th><th class="r">Tariffa</th><th></th></tr>'+list.map(function(p){var x=p.nv?due(p.id):0;
-  return'<tr data-a="pedit" data-id="'+p.id+'"><td class="n"><button class="name" data-a="pedit" data-id="'+p.id+'">'+esc(name(p))+"</button>"+(p.avviso?'<small class="bad">C\'è un promemoria</small>':"")+(x?'<small class="bad">Non viene più, da incassare '+eur(x)+" €</small>":"")+"</td><td>"+esc(p.cf)+'</td><td class="r">'+eur(p.tariffa)+' €</td><td><button class="q" data-a="pedit" data-id="'+p.id+'">Apri</button></td></tr>'}).join("")+"</table>"}
+  return'<tr data-a="pedit" data-id="'+p.id+'"><td class="n"><button class="name" data-a="pedit" data-id="'+p.id+'">'+esc(name(p))+"</button>"+(p.avviso?'<small class="bad">C\'è un promemoria</small>':"")+(x?'<small class="bad">Non viene più, da incassare '+eur(x)+" €</small>":"")+"</td><td>"+esc(p.cf)+'</td><td class="r">'+eur(p.tariffa)+' €</td><td class="nw">'+(p.nv?"":'<button class="go" data-a="pfat" data-id="'+p.id+'">Fattura</button> ')+'<button class="q" data-a="pedit" data-id="'+p.id+'">Apri</button></td></tr>'}).join("")+"</table>"}
 /* totale delle fatture valide per mese (data della fattura), pagate o no */
 function mesi(v){if(!v.length)return"";var T=MESI.map(function(){return[0,0]}),tot=0;
   v.forEach(function(i){var m=+i.date.slice(5,7)-1,t=calc(i.rows,stOf(i)).total;T[m][0]++;T[m][1]+=t;tot+=t});
@@ -772,6 +767,8 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="aabs")setSt(id,"assente")
   else if(a==="aback")setSt(id,"")
   else if(a==="abill")billApp(id.split(" "))
+  else if(a==="fnew"){if(draft&&draft.done)draft=null;tab="nuova";render();window.scrollTo(0,0)}
+  else if(a==="pfat"){var pf=pat(id);if(pf&&!pf.nv){if(!draft||draft.done||draft.pid!==pf.id){draft=newDraft();draft.pid=pf.id;draft.rows[0].price=pf.tariffa}tab="nuova";render();window.scrollTo(0,0)}}
   else if(a==="areg"){var ra=S.app.filter(function(x){return x.id===id})[0];if(ra){tab="paz";editing="new";newId="p"+Date.now();reg=ra.nome;render()}}
   else if(a==="numedit"){draft.num=String(nextNo(draft.date||today()));render();$("f-num").focus();$("f-num").select()}
   else if(a==="numcancel"){draft.num=null;render()}
