@@ -133,7 +133,7 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-02.6";
+var VERSIONE="2027-01-02.7";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -426,6 +426,8 @@ function apriGuida(){if($("guida"))return;guidaDa=window.scrollY;var d=document.
 function chiudiGuida(){var d=$("guida");if(!d)return;d.remove();document.body.classList.remove("con-guida");window.scrollTo(0,guidaDa)}
 function stampaGuida(){if(touch&&guidaPdf&&navigator.canShare&&navigator.canShare({files:[guidaPdf]}))navigator.share({files:[guidaPdf]}).catch(function(){});else window.open("guida.pdf?v="+VERSIONE,"_blank")}
 document.addEventListener("keydown",function(e){if(e.key==="Escape")chiudiGuida()});
+/* ricorda se nella fattura nuova è stato cambiato qualcosa */
+["input","change"].forEach(function(t){document.addEventListener(t,function(){if(tab==="nuova"&&draft&&!draft.done)draft.toccata=true},true)});
 /* in agenda, toccando un blocco si arriva alla sua scheda */
 function vaiRiga(e){var b=e.target.closest(".blocco[data-riga]");if(!b)return;var r=$("r-"+b.dataset.riga);if(!r)return;e.preventDefault();
   r.scrollIntoView({behavior:"smooth",block:"center"});r.classList.add("trovata");setTimeout(function(){r.classList.remove("trovata")},1600)}
@@ -435,7 +437,9 @@ document.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")
 function battito(){var g=$("giorno");if(g&&S&&!busy&&!inModulo())g.innerHTML=delGiorno()}
 setInterval(battito,30*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)battito()});
+var prima="ag";
 function render(){armed=null;
+  if(tab!=="nuova"&&!editing&&!forInv)prima=tab;
   document.body.toggleAttribute("data-paziente",inModulo());
   if(inModulo())return vModulo();
   $("nav2").innerHTML=tabs(TABS);
@@ -459,7 +463,7 @@ function vNew(){
   if(!d.done&&(!pat(d.pid)||pat(d.pid).nv)){d.pid="";d.app=[]}
   if(!d.done&&d.auto)d.date=today();
   if(d.done){$("main").innerHTML=sheet(d.done,'<div class="msg ok" style="margin-top:0">Fattura salvata.</div>');return}
-  $("main").innerHTML='<div class="cols"><div><div class="card"><h2>Nuova fattura</h2><label style="margin-bottom:4px">Paziente<select id="f-pid">'+options([["","Scegli il paziente…"]].concat(attivi().map(function(p){return[p.id,name(p)]})),d.pid)+'</select></label><p style="margin:0 0 10px"><button class="q" data-a="scegli-npf">+ Nuovo paziente</button></p>'+avvBox(pat(d.pid))+sedute(d)+
+  $("main").innerHTML='<div class="cols"><div><div class="card"><div class="head"><h2>Nuova fattura</h2><button class="chiudi" data-a="fchiudi">✕ Chiudi</button></div><label style="margin-bottom:4px">Paziente<select id="f-pid">'+options([["","Scegli il paziente…"]].concat(attivi().map(function(p){return[p.id,name(p)]})),d.pid)+'</select></label><p style="margin:0 0 10px"><button class="q" data-a="scegli-npf">+ Nuovo paziente</button></p>'+avvBox(pat(d.pid))+sedute(d)+
     '<div class="row">'+field("Data (gg/mm/aaaa)","f-date",d.rawDate!=null?d.rawDate:iso2it(d.date),'inputmode="numeric"')+
     (d.num!=null?'<div>'+field("Numero della fattura","f-num",d.num,'inputmode="numeric"')+'<p class="hint">Numero normale: <span id="nn"></span> <button class="pen" data-a="numcancel">Usa questo</button></p></div>':'<div><label style="margin:0">Numero della fattura</label><p style="margin:11px 0"><b id="nn" style="font-size:19px"></b> <button class="pen" data-a="numedit" title="Cambia il numero" aria-label="Cambia il numero">✎</button></p></div>')+"</div>"+
     d.rows.map(function(r,k){return'<div class="row"><div class="voce">'+descField(r,k)+'</div><div style="flex:1 1 80px">'+field("Quantità","r-qty-"+k,r.qty,'inputmode="numeric"')+'</div><div style="flex:1 1 100px">'+field("Tariffa €","r-price-"+k,r.raw!=null?r.raw:(r.price?eur(r.price):""),'inputmode="decimal"')+"</div></div>"}).join("")+
@@ -733,7 +737,7 @@ function billApp(ids){var L=S.app.filter(function(a){return ids.indexOf(a.id)>=0
   draft=newDraft();draft.pid=p.id;draft.app=ids;draft.rows[0].price=p.tariffa;draft.rows[0].qty=L.length;tab="nuova";render()}
 /* annulla la fattura e prepara la nuova con gli stessi dati; le sedute collegate passano alla bozza */
 function redo(id){var v;tx(function(data){v=data.inv.filter(function(x){return x.id===id})[0];if(!v)throw new Error("Fattura non trovata.");v.void=true})
-  .then(function(){var d=newDraft();d.pid=v.pid;d.pay=v.pay;d.rows=copy(v.rows);
+  .then(function(){var d=newDraft();d.rifatta=d.toccata=true;d.pid=v.pid;d.pay=v.pay;d.rows=copy(v.rows);
     d.app=S.app.filter(function(a){return a.inv===v.id}).map(function(a){return a.id});
     /* stessa data, se i numeri restano in ordine; altrimenti quella di oggi */
     if(!outOfOrder(v.date,nextNo(v.date))){d.date=v.date;d.auto=false}
@@ -788,6 +792,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="aabs")setSt(id,"assente")
   else if(a==="aback")setSt(id,"")
   else if(a==="abill")billApp(id.split(" "))
+  else if(a==="fchiudi"){if(!draft.toccata||sure(b,"Chiudi senza salvare?","La fattura non è stata salvata: quello che hai scritto si perde."+(draft.rifatta?" Quella vecchia resta annullata: puoi ripristinarla da Fatture.":""))){draft=null;tab=prima;render();window.scrollTo(0,0)}}
   else if(a==="fnew"){if(draft&&draft.done)draft=null;tab="nuova";render();window.scrollTo(0,0)}
   else if(a==="pfat"){var pf=pat(id);if(pf&&!pf.nv){if(!draft||draft.done||draft.pid!==pf.id){draft=newDraft();draft.pid=pf.id;draft.rows[0].price=pf.tariffa}tab="nuova";render();window.scrollTo(0,0)}}
   else if(a==="areg"){var ra=S.app.filter(function(x){return x.id===id})[0];if(ra){tab="paz";editing="new";newId="p"+Date.now();reg=ra.nome;render()}}
