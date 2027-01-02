@@ -113,6 +113,13 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 @page{size:A4;margin:0}
 @media print{body.stampa{background:#fff}body.stampa>*{display:none!important}body.stampa>#print{display:block!important}
 #print svg{display:block;width:100%;height:auto;border:0;border-radius:0}#print svg+svg{break-before:page}}
+.giornata .azioni{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.azioni button{flex:1 1 150px}.giornata aside{margin-bottom:12px}.blocco[data-riga]{cursor:pointer}.app.trovata{outline:3px solid var(--acc);outline-offset:-3px;border-radius:8px}
+.two>.card.giornata{flex:2 1 700px}@media(max-width:759px){.giornata .modulo{display:contents}.giornata .azioni{order:-2}.giornata .azioni button{flex:1 1 0;padding-left:6px;padding-right:6px}.giornata .msg{order:-2}}
+body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#guida .barra{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border-bottom:1px solid var(--line);padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top))}
+#guida .pagine{max-width:820px;margin:0 auto;padding:10px 8px calc(24px + env(safe-area-inset-bottom))}#guida img{display:block;width:100%;height:auto;background:#fff;margin-bottom:10px;border:1px solid var(--line)}#guida .pagine button{width:100%}
+@media print{#guida{display:none!important}}
+.scala .adesso{position:absolute;left:38px;right:0;border-top:2px solid #e5322d;z-index:2;pointer-events:none}.scala .adesso:before{content:"";position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:#e5322d}.scala .adesso em{left:-38px;top:-9px;background:#e5322d;color:#fff;font-weight:700;font-size:11px;border-radius:4px;padding:0 3px}
 </style></head><body>
 <div class="wrap">
 <p id="top" role="status"></p>
@@ -129,7 +136,7 @@ dl{display:flex;flex-wrap:wrap;margin:0 0 14px}dt{flex:0 0 110px;color:var(--mut
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-01.19";
+var VERSIONE="2027-01-02.1";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -393,6 +400,26 @@ function mFatto(){var n={sig:val("p-sig"),cognome:val("p-cognome"),nome:val("p-n
   var sign=JSON.stringify(n);if(rep.warn.length&&confirmed!==sign){confirmed=sign;return say("Attenzione, il codice fiscale: "+rep.warn.join("; ")+". Se è tutto giusto, tocchi di nuovo «Ho finito».")}
   tieni({fase:"fatto",dati:n});render();window.scrollTo(0,0)}
 function apriDaModulo(){var d=modulo.dati;tab="paz";editing="new";newId=modId="p"+Date.now();reg="";forInv=false;render();window.scrollTo(0,0)}
+/* la guida si apre sopra l'app, a pagine, con il tasto Chiudi sempre visibile */
+var PAGINE=9,guidaPdf=null,guidaDa=0;
+function apriGuida(){if($("guida"))return;guidaDa=window.scrollY;var d=document.createElement("div"),h="",k;d.id="guida";d.setAttribute("role","dialog");d.setAttribute("aria-label","Guida");
+  for(k=1;k<=PAGINE;k++)h+='<img src="guida-'+k+'.png?v='+VERSIONE+'" alt="Guida, pagina '+k+'" width="1240" height="1754"'+(k>2?' loading="lazy"':"")+">";
+  d.innerHTML='<div class="barra"><button class="go" data-a="gchiudi">✕ Chiudi</button><b>Guida</b><button data-a="gstampa">Stampa</button></div><div class="pagine">'+h+'<button class="go" data-a="gchiudi">✕ Chiudi la guida</button></div>';
+  document.body.appendChild(d);document.body.classList.add("con-guida");
+  /* il PDF si prepara subito: la condivisione deve partire al tocco */
+  fetch("guida.pdf?v="+VERSIONE).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b)guidaPdf=new File([b],"Guida app Fatture.pdf",{type:"application/pdf"})}).catch(function(){})}
+function chiudiGuida(){var d=$("guida");if(!d)return;d.remove();document.body.classList.remove("con-guida");window.scrollTo(0,guidaDa)}
+function stampaGuida(){if(touch&&guidaPdf&&navigator.canShare&&navigator.canShare({files:[guidaPdf]}))navigator.share({files:[guidaPdf]}).catch(function(){});else window.open("guida.pdf?v="+VERSIONE,"_blank")}
+document.addEventListener("keydown",function(e){if(e.key==="Escape")chiudiGuida()});
+/* in agenda, toccando un blocco si arriva alla sua scheda */
+function vaiRiga(e){var b=e.target.closest(".blocco[data-riga]");if(!b)return;var r=$("r-"+b.dataset.riga);if(!r)return;e.preventDefault();
+  r.scrollIntoView({behavior:"smooth",block:"center"});r.classList.add("trovata");setTimeout(function(){r.classList.remove("trovata")},1600)}
+document.addEventListener("click",vaiRiga);
+document.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")vaiRiga(e)});
+/* la linea dell'ora avanza da sola, senza ridisegnare il resto; passata la mezzanotte sparisce dal giorno di ieri */
+function battito(){var g=$("giorno");if(g&&S&&!busy&&!inModulo())g.innerHTML=delGiorno()}
+setInterval(battito,30*1000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)battito()});
 function render(){armed=null;
   document.body.toggleAttribute("data-paziente",inModulo());
   if(inModulo())return vModulo();
@@ -563,8 +590,8 @@ function vAg(){if(aEd)return vApp();
   var L=onDay(day),groups=[],by={};
   if(primo===null)primo=dayNo(addDays(day,-wday(day)));
   S.app.filter(function(a){return!a.st&&isPast(a)&&!billed(a)}).sort(byTime).forEach(function(a){var key=a.pid||"?"+a.nome;if(!by[key]){by[key]=[];groups.push(by[key])}by[key].push(a)});
-  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card"><div class="head"><h2'+(rosso(day)?' class="festa"':"")+'>'+GG[wday(day)]+" "+ +day.slice(8)+" "+MESI[+day.slice(5,7)-1].toLowerCase()+(festa(day)?" · "+esc(festa(day)):"")+'</h2><div><button class="go" data-a="anew">Nuovo appuntamento</button> <button data-a="inew">Impegno personale</button></div></div><div id="msg" class="msg"></div>'+
-    (L.length?L.map(row).join(""):'<p class="st" style="margin:0">Nessun appuntamento.</p>')+"</div>"+
+  $("main").innerHTML='<div class="card cal"><div class="head"><h2 id="cal-mese"></h2><div class="nav"><button data-a="scorri" data-id="-7" aria-label="Giorni precedenti">‹</button> <button data-a="oggi">Oggi</button> <button data-a="scorri" data-id="7" aria-label="Giorni successivi">›</button> <input type="date" id="a-go" aria-label="Vai al giorno" value="'+day+'"></div></div><div class="week"></div></div><div class="two"><div class="card conlato giornata"><div class="modulo"><div class="azioni"><button class="go" data-a="anew">Nuovo appuntamento</button> <button data-a="inew">Impegno personale</button></div><div id="msg" class="msg"></div>'+
+    (L.length?L.map(row).join(""):'<p class="st" style="margin:0">Nessun appuntamento.</p>')+'</div><aside id="giorno">'+delGiorno()+"</aside></div>"+
     (groups.length?'<div class="card"><h2>Da fatturare</h2>'+groups.map(function(g){return'<div class="app"><div class="chi"><b>'+esc(who(g[0]))+'</b><div class="st">'+(g.length>1?g.length+" sedute: ":"")+g.map(function(a){return iso2it(a.date).slice(0,a.date.slice(0,4)===today().slice(0,4)?5:10)}).join(", ")+'</div></div><div class="az">'+bill(g)+"</div></div>"}).join("")+"</div>":"")+"</div>";
   striscia()}
 /* striscia dei giorni: scorre di continuo; "primo" è il giorno sul bordo sinistro (anche a metà) */
@@ -577,7 +604,7 @@ function striscia(){var w=$("main").querySelector(".week");if(!w)return;var h=""
   for(k=0;k<=2*RAGGIO;k++){var d=dayOf(inizio+k),D=onDay(d).filter(function(a){return a.st!=="assente"});
     h+='<button data-a="day" data-id="'+d+'" class="'+(d===day?"on":"")+(d===today()?" oggi":"")+(rosso(d)?" festa":"")+'"'+(festa(d)?' title="'+esc(festa(d))+'"':"")+'>'+"<em>"+GG[wday(d)].slice(0,3)+"</em><b>"+ +d.slice(8)+"</b>"+[false,true].map(function(v){var n=D.filter(function(a){return imp(a)===v}).length;return n?"<i"+(v?' class="imp"':"")+' aria-label="'+n+(v?" impegni":" appuntamenti")+'">● '+n+"</i>":""}).join("")+D.slice(0,3).map(function(a){var q=pat(a.pid);return"<span"+(imp(a)?' class="imp"':"")+">"+a.ora+" "+esc(q?q.cognome:a.nome)+"</span>"}).join("")+(D.length>3?"<u>+"+(D.length-3)+(D.length===4?" altro":" altri")+"</u>":"")+"</button>"}
   w.innerHTML=h;w.scrollLeft=(primo-inizio)*passo(w);mese();
-  w.onscroll=function(){primo=inizio+w.scrollLeft/passo(w);mese();clearTimeout(fermaT);
+  w.onscroll=function(){if(!w.isConnected)return;primo=inizio+w.scrollLeft/passo(w);mese();clearTimeout(fermaT);
     /* vicino a un'estremità, a scorrimento fermo, si rigenera la striscia attorno al punto raggiunto */
     fermaT=setTimeout(function(){if(w.isConnected&&Math.abs(primo-inizio-RAGGIO)>RAGGIO/2)striscia()},200)}}
 /* in alto il mese del giorno scelto, se si vede; altrimenti del giorno al centro */
@@ -587,9 +614,9 @@ function vaiA(n){var w=$("main").querySelector(".week");if(w)w.scrollTo({left:(n
 function mostra(d){day=d;var n=dayNo(addDays(d,-wday(d))),lontano=primo===null||Math.abs(n-primo)>60;
   if(lontano)primo=n;render();if(!lontano)vaiA(n)}
 function bill(g){return g[0].pid?'<button class="go" data-a="abill" data-id="'+g.map(function(a){return a.id}).join(" ")+'">Fattura</button>':'<button data-a="areg" data-id="'+g[0].id+'">Registra paziente</button>'}
-function row(a){if(imp(a))return'<div class="app impegno"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(a.nome)+'</b><div class="st">Impegno personale</div></div><div class="az"><button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button></div></div>';
+function row(a){if(imp(a))return'<div class="app impegno" id="r-'+a.id+'"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(a.nome)+'</b><div class="st">Impegno personale</div></div><div class="az"><button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button></div></div>';
   var i=billed(a),off=a.st==="assente";
-  return'<div class="app'+(off?" off":"")+'"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(who(a))+"</b>"+(i?'<div class="st">Fattura n. '+i.n+(i.pay?"":", non ancora pagata")+"</div>":off?'<div class="st">Assente</div>':a.st?'<div class="st">Da non fatturare</div>':!a.pid?'<div class="st w">Paziente non ancora registrato</div>':"")+'</div><div class="az">'+
+  return'<div class="app'+(off?" off":"")+'" id="r-'+a.id+'"><div class="ora">'+a.ora+" – "+hm(toMin(a.ora)+a.min)+'</div><div class="chi"><b>'+esc(who(a))+"</b>"+(i?'<div class="st">Fattura n. '+i.n+(i.pay?"":", non ancora pagata")+"</div>":off?'<div class="st">Assente</div>':a.st?'<div class="st">Da non fatturare</div>':!a.pid?'<div class="st w">Paziente non ancora registrato</div>':"")+'</div><div class="az">'+
     (i?'<button data-a="iopen" data-id="'+i.id+'">Apri fattura</button>':
       (a.st||a.date>today()&&a.pid?"":bill([a]))+(off?'<button class="q" data-a="aback" data-id="'+a.id+'">Era presente</button>':!a.st&&a.date<=today()?'<button class="q" data-a="aabs" data-id="'+a.id+'">Assente</button>':"")+'<button class="q" data-a="aedit" data-id="'+a.id+'">Modifica</button>')+"</div></div>"}
 /* gli altri appuntamenti della stessa serie da qui in poi, ancora modificabili */
@@ -605,19 +632,23 @@ function quando(){var f=aEd,t=toMin(f.ora),h=Math.floor(t/60),m=t%60,d=+f.min||6
     durata(d)+
     '<p class="scelta">Dalle <b>'+f.ora+"</b> alle <b>"+hm(t+d)+"</b>"+(occupato(t,d)?' <span class="hint bad">· orario già occupato</span>':"")+"</p>"}
 /* di lato: la giornata in scala, ora per ora; l'altezza di un blocco è la sua durata */
-function delGiorno(){var f=aEd,d=f.date,t=toMin(f.ora),min=+f.min||60;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
-  var L=onDay(d).filter(function(a){return a.id!==f.id&&a.st!=="assente"}),da=8,al=22,fine=[],h="",k;
+/* senza un modulo aperto è la giornata in agenda: gli stessi blocchi, senza quello tratteggiato */
+function delGiorno(){var f=aEd,d=f?f.date:day,t=f?toMin(f.ora):0,min=f?+f.min||60:0;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
+  var L=onDay(d).filter(function(a){return(!f||a.id!==f.id)&&a.st!=="assente"}),da=8,al=22,fine=[],h="",k;
   L.forEach(function(a){da=Math.min(da,Math.floor(toMin(a.ora)/60));al=Math.max(al,Math.ceil((toMin(a.ora)+a.min)/60))});
-  da=Math.min(da,Math.floor(t/60));al=Math.min(24,Math.max(al,Math.ceil((t+min)/60)));
+  if(f){da=Math.min(da,Math.floor(t/60));al=Math.max(al,Math.ceil((t+min)/60))}al=Math.min(24,al);
   function y(m){return"calc(var(--h) * "+((m-da*60)/60).toFixed(4)+")"}
   function alto(n){return"calc(var(--h) * "+(n/60).toFixed(4)+" - 2px)"}
   /* appuntamenti che si accavallano: uno accanto all'altro */
   var col=L.map(function(a){var s=toMin(a.ora),c=0;while(fine[c]>s)c++;fine[c]=s+a.min;return c}),n=fine.length||1;
   for(k=da;k<=al;k++)h+='<i style="top:'+y(k*60)+'"><em>'+k+":00</em></i>";
-  L.forEach(function(a,j){h+='<div class="blocco'+(imp(a)?" imp":"")+'" style="top:'+y(toMin(a.ora))+";height:"+alto(a.min)+";left:calc(46px + (100% - 46px) * "+col[j]/n+");width:calc((100% - 46px) / "+n+' - 2px)"><span>'+a.ora+"–"+hm(toMin(a.ora)+a.min)+"</span> <b>"+esc(who(a))+"</b></div>"});
-  var occ=occupato(t,min);
+  L.forEach(function(a,j){h+='<div class="blocco'+(imp(a)?" imp":"")+'"'+(f?"":' data-riga="'+a.id+'" role="button" tabindex="0"')+' style="top:'+y(toMin(a.ora))+";height:"+alto(a.min)+";left:calc(46px + (100% - 46px) * "+col[j]/n+");width:calc((100% - 46px) / "+n+' - 2px)"><span>'+a.ora+"–"+hm(toMin(a.ora)+a.min)+"</span> <b>"+esc(who(a))+"</b></div>"});
+  if(f){var occ=occupato(t,min);
   var I=f.st==="imp",p=pat(f.pid),chi=(p?name(p):(f.nome||"").trim())||(I?"Impegno":"Paziente");
-  h+='<div class="nuovo'+(I?" imp":"")+(occ?" sopra":"")+'" style="top:'+y(t)+";height:"+alto(min)+'"><span>'+f.ora+"–"+hm(t+min)+"</span> <b>"+esc(chi)+"</b></div>";
+  h+='<div class="nuovo'+(I?" imp":"")+(occ?" sopra":"")+'" style="top:'+y(t)+";height:"+alto(min)+'"><span>'+f.ora+"–"+hm(t+min)+"</span> <b>"+esc(chi)+"</b></div>"}
+  /* come nel Calendario dell'iPhone: linea rossa all'ora attuale, solo su oggi */
+  var ora=toMin(nowHM());
+  if(d===today()&&ora>=da*60&&ora<=al*60)h+='<div class="adesso" style="top:'+y(ora)+'" aria-label="Adesso sono le '+nowHM()+'"><em>'+nowHM()+"</em></div>";
   return'<h3'+(rosso(d)?' class="festa"':"")+">"+GG[wday(d)]+" "+ +d.slice(8)+" "+MESI[+d.slice(5,7)-1].toLowerCase()+(festa(d)?" · "+esc(festa(d)):"")+"</h3>"+'<div class="scala" style="height:'+y(al*60)+'">'+h+"</div>"}
 function aggiorna(){$("quando").innerHTML=quando();$("giorno").innerHTML=delGiorno()}
 /* le quattro durate solite, più "Altro": si aggiusta a passi di 5 o 15 minuti, senza scrivere */
@@ -645,10 +676,14 @@ function oraProposta(d,min){var L=onDay(d).filter(function(a){return a.st!=="ass
   var t=d===today()?Math.ceil(toMin(nowHM())/15)*15:z?toMin(z.ora)+z.min:9*60;
   L.forEach(function(a){var s=toMin(a.ora);if(s<t+min&&t<s+a.min)t=s+a.min});
   return hm(Math.min(t,23*60+45))}
-function openApp(a,impegno){aDel="";
+/* sul telefono il modulo si apre allineato al titolo del giorno, sull'iPad dall'alto; tornando, l'agenda è dove la si era lasciata */
+var yAgenda=0;
+function inCima(){var c=$("main").querySelector(".conlato");if(c)window.scrollTo(0,window.innerWidth<760?c.getBoundingClientRect().top+window.scrollY-8:0)}
+function indietro(){window.scrollTo(0,yAgenda)}
+function openApp(a,impegno){aDel="";if(!aEd)yAgenda=window.scrollY;
   if(a)aEd={id:a.id,pid:a.pid||"*",nome:a.nome,date:a.date,ora:a.ora,min:String(a.min),st:a.st,dopo:""};
   else{var u=S.app.filter(function(q){return imp(q)===!!impegno}).pop(),m=u?u.min:60;aEd={nid:"a"+Date.now(),st:impegno?"imp":"",pid:impegno?"*":"",nome:"",date:day,ora:oraProposta(day,m),min:String(m),rip:"0",fino:addDays(day,91)}}
-  render()}
+  render();inCima()}
 function saveApp(){var f=aEd,min=/^\d{1,3}$/.test(f.min.trim())?+f.min:0,nome=f.pid==="*"?f.nome.trim():"",pid=f.pid==="*"?"":f.pid;
   if(!f.pid)return say("Scegli il paziente.");if(!pid&&!nome)return say(f.st==="imp"?"Scrivi che impegno è.":"Scrivi il nome.");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date))return say("Scegli il giorno.");if(!/^\d{2}:\d{2}$/.test(f.ora))return say("Scrivi l'ora.");if(!min)return say("Scrivi la durata in minuti.");
@@ -670,11 +705,11 @@ function saveApp(){var f=aEd,min=/^\d{1,3}$/.test(f.min.trim())?+f.min:0,nome=f.
     var a=data.app.filter(function(q){return q.id===f.id})[0];if(!a)throw new Error("Questo appuntamento non c'è più.");if(billed(a,data))throw new Error("Questa seduta è già stata fatturata.");
     if(f.dopo)following(data,a).forEach(function(q){set(q,addDays(q.date,shift))});
     set(a,f.date);a.st=f.st})
-  .then(function(){day=f.date;primo=null;aEd=null;top_("");render()}).catch(problem)}
+  .then(function(){day=f.date;primo=null;aEd=null;top_("");render();indietro()}).catch(problem)}
 function delApp(which){if(aDel!==which){aDel=which;return render()}var id=aEd.id;
   tx(function(data){var a=data.app.filter(function(q){return q.id===id})[0];if(!a)return;if(billed(a,data))throw new Error("Questa seduta è già stata fatturata.");
     var out=[a].concat(which==="tutti"?following(data,a):[]);data.app=data.app.filter(function(q){return out.indexOf(q)<0})})
-  .then(function(){aEd=null;aDel="";render()}).catch(problem)}
+  .then(function(){aEd=null;aDel="";render();indietro()}).catch(problem)}
 function setSt(id,v){tx(function(data){var a=data.app.filter(function(q){return q.id===id})[0];if(a)a.st=v}).then(render).catch(problem)}
 function billApp(ids){var L=S.app.filter(function(a){return ids.indexOf(a.id)>=0}),p=L[0]&&pat(L[0].pid);if(!p)return;
   if(p.nv)return say("Questo paziente è segnato come «non viene più»: riattivalo da Pazienti.");
@@ -715,6 +750,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   var a=b.dataset.a,id=b.dataset.id;
   if(a==="key"){DB.setKey(val("k"));return vLink()}
   if(a==="connect"){if(!val("code"))return say("Incolla il codice.");return void DB.connect(val("code")).then(refresh).catch(function(e){say(e.message)})}
+  if(a==="gchiudi")return chiudiGuida();if(a==="gstampa")return stampaGuida();
   if(!S||busy)return;
   var i=S.inv.filter(function(x){return x.id===id})[0];
   if(a==="emit"||a==="emitp")emit(a==="emitp")
@@ -728,7 +764,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
   else if(a==="tar"){$("p-tar").value=id+",00";segnaTariffa()}
   else if(a==="solito"){var so=S.app.filter(function(x){return x.id===id})[0];if(so){aEd.nome=so.nome;if(!aEd.id)aEd.min=String(so.min);render()}}
   else if(a==="asave")saveApp()
-  else if(a==="acancel"){aEd=null;aDel="";render()}
+  else if(a==="acancel"){aEd=null;aDel="";render();indietro()}
   else if(a==="adel")delApp(id)
   else if(a==="aabs")setSt(id,"assente")
   else if(a==="aback")setSt(id,"")
@@ -755,7 +791,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     if(sure(b,"Conferma: cancella tutto","Cancella tutti i pazienti, le fatture e gli appuntamenti. L'intestazione resta. Premi di nuovo per confermare."))wipe()}
   else if(a==="unvoid"){if(i.date>today())return say("Questa fattura ha una data futura: non si può ripristinare.");
     if(sure(b,"Conferma: ripristina",restoreNote(i)+"Premi di nuovo per confermare."))changeInvoice(id,function(v){v.void=false},"Fattura ripristinata.")}
-  else if(a==="guida")window.open("guida.pdf?v="+VERSIONE,"_blank")
+  else if(a==="guida")apriGuida()
   else if(a==="mnuovo"){if(modulo)return say("Prima completa o scarta i dati di "+full(modulo.dati)+".");editing=null;tieni({fase:"compila"});render();window.scrollTo(0,0)}
   else if(a==="mfatto")mFatto()
   else if(a==="mesci"){if(sure(b,"Tocca di nuovo per uscire","Quello che è stato scritto si perde.")){tieni(null);tab="paz";render()}}
