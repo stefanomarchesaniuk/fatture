@@ -133,7 +133,7 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-02.7";
+var VERSIONE="2027-01-02.8";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -444,7 +444,7 @@ function render(){armed=null;
   if(inModulo())return vModulo();
   $("nav2").innerHTML=tabs(TABS);
   ({ag:vAg,nuova:vNew,arch:vArch,paz:vPat,comm:vComm,imp:vSet})[tab]();
-  if(tab==="imp")$("main").insertAdjacentHTML("afterbegin",'<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>Guida</h2><button class="go" data-a="guida">Apri la guida</button></div>')}
+  if(tab==="imp")$("main").insertAdjacentHTML("afterbegin",'<div class="card" style="max-width:820px;margin-left:auto;margin-right:auto"><h2>Guida</h2><button class="go" data-a="guida">Apri la guida</button> <button class="go" data-a="aggiorna">🔄 Aggiorna app</button></div>')}
 /* prestazioni ricorrenti: [singolare, plurale] */
 var VOCI=[["Seduta psicoterapeutica individuale","Sedute psicoterapeutiche individuali"],["Somministrazione, scoring e interpretazione test"],["Colloquio di restituzione"]];
 function voce(t){for(var i=0;i<VOCI.length;i++)if(VOCI[i].indexOf(t)>=0)return i;return-1}
@@ -817,6 +817,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");e
     if(sure(b,"Conferma: cancella tutto","Cancella tutti i pazienti, le fatture e gli appuntamenti. L'intestazione resta."))wipe()}
   else if(a==="unvoid"){if(i.date>today())return say("Questa fattura ha una data futura: non si può ripristinare.");
     if(sure(b,"Conferma: ripristina",restoreNote(i)+""))changeInvoice(id,function(v){v.void=false},"Fattura ripristinata.")}
+  else if(a==="aggiorna")aggiornaApp(e.target.closest("[data-a]"));
   else if(a==="guida")apriGuida()
   else if(a==="mnuovo"){if(modulo)return say("Prima completa o scarta i dati di "+full(modulo.dati)+".");editing=null;tieni({fase:"compila",fat:id==="fat"});render();window.scrollTo(0,0)}
   else if(a==="mfatto")mFatto()
@@ -915,14 +916,16 @@ document.addEventListener("visibilitychange",rileggi);
 setInterval(rileggi,60*1000);
 window.addEventListener("online",rileggi);window.addEventListener("focus",rileggi);window.addEventListener("pageshow",rileggi);
 var newId="";
+/* riscarica la pagina saltando la copia tenuta dal dispositivo; i dati restano */
+function aggiornaApp(b){
+  if((editing||aEd||(draft&&draft.pid&&!draft.done))&&!b.dataset.ok){b.dataset.ok="1";b.textContent="Quello che non hai salvato si perde: tocca di nuovo";return}
+  b.disabled=true;fetch(location.pathname,{cache:"reload"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(){location.reload()}).catch(function(){b.disabled=false;b.textContent="Connessione assente: riprova"})}
 /* chiede al sito, saltando la memoria del browser, se è uscita una versione più nuova */
 function controllaVersione(){if(!/^https?:$/.test(location.protocol)||$("nuova-v"))return;
   fetch(location.pathname+"?controllo="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){
     var m=/var VERSIONE="([^"]+)"/.exec(t);if(!m||m[1]===VERSIONE||$("nuova-v"))return;
     var b=document.createElement("button");b.id="nuova-v";b.className="go";b.textContent="C'è una versione nuova: tocca per aggiornare";
-    b.onclick=function(){
-      if((editing||aEd||(draft&&draft.pid&&!draft.done))&&!b.dataset.ok){b.dataset.ok="1";b.textContent="Quello che non hai salvato si perde: tocca di nuovo";return}
-      b.disabled=true;fetch(location.pathname,{cache:"reload"}).then(function(){location.reload()},function(){b.disabled=false;b.textContent="Connessione assente: riprova"})};
+    b.onclick=function(){aggiornaApp(b)};
     document.body.insertBefore(b,document.body.firstChild)}).catch(function(){})}
 document.addEventListener("visibilitychange",function(){if(!document.hidden)controllaVersione()});
 setInterval(controllaVersione,15*60*1000);
