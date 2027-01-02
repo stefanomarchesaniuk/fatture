@@ -133,7 +133,7 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-02.5";
+var VERSIONE="2027-01-02.6";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -416,7 +416,7 @@ function chiScrive(daFattura){chiudiScelta();var d=document.createElement("div")
 function chiudiScelta(){var d=$("scelta");if(d)d.remove()}
 document.addEventListener("keydown",function(e){if(e.key==="Escape")chiudiScelta()});
 /* la guida si apre sopra l'app, a pagine, con il tasto Chiudi sempre visibile */
-var PAGINE=9,guidaPdf=null,guidaDa=0;
+var PAGINE=10,guidaPdf=null,guidaDa=0;
 function apriGuida(){if($("guida"))return;guidaDa=window.scrollY;var d=document.createElement("div"),h="",k;d.id="guida";d.setAttribute("role","dialog");d.setAttribute("aria-label","Guida");
   for(k=1;k<=PAGINE;k++)h+='<img src="guida-'+k+'.png?v='+VERSIONE+'" alt="Guida, pagina '+k+'" width="1240" height="1754"'+(k>2?' loading="lazy"':"")+">";
   d.innerHTML='<div class="barra"><button class="go" data-a="gchiudi">✕ Chiudi</button><b>Guida</b><button data-a="gstampa">Stampa</button></div><div class="pagine">'+h+'<button class="go" data-a="gchiudi">✕ Chiudi la guida</button></div>';
