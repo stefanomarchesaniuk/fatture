@@ -136,7 +136,7 @@ body.con-guida{overflow:hidden}#guida{position:fixed;left:0;right:0;top:0;bottom
 <script>
 "use strict";
 /* da cambiare a ogni pubblicazione: serve all'avviso di nuova versione */
-var VERSIONE="2027-01-02.1";
+var VERSIONE="2027-01-02.2";
 var FILE="/dati.json", S=null, tab="ag", busy=false, editing=null, draft=null, flt={y:"",p:"",m:"",u:"",c:""};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -245,8 +245,11 @@ function store(i){return DB.write("/Fatture/"+yearOf(i)+"/Fattura "+pad(i.n)+" d
 function refresh(){if(!DB.linked())return vLink();
   var n=txs;
   return fetchData().then(function(f){if(busy||n!==txs)return;var first=!S;S=f.data;top_("");
-    if(seen!==today()){if(day===seen){day=today();primo=null}seen=today()}
-    if(first||!writing())render()}).catch(problem)}
+    if(seen!==today()){if(day===seen){day=today();primo=null}seen=today();daRidisegnare=true}
+    var ora=JSON.stringify(S);if(ora!==visto){visto=ora;daRidisegnare=true}
+    /* si ridisegna solo se è cambiato qualcosa; con un modulo aperto si aspetta il giro dopo */
+    if(first||(daRidisegnare&&!writing())){daRidisegnare=false;render()}}).catch(problem)}
+var visto="",daRidisegnare=false;
 /* un modulo aperto o un campo in uso non va ridisegnato */
 function writing(){var a=document.activeElement;return!!(inModulo()||aEd||(tab==="paz"&&editing)||tab==="imp"||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)))}
 function vLink(msg){S=null;$("nav").innerHTML=$("nav2").innerHTML="";top_(msg);
@@ -883,7 +886,11 @@ document.addEventListener("change",function(e){var t=e.target;
   if(t.dataset.pay){var pay=t.value;return changeInvoice(t.dataset.pay,function(v){v.pay=pay},"Pagamento aggiornato. Se avevi già consegnato il PDF, scaricalo di nuovo.")}
   onInput(e)});
 /* tornando sull'app rilegge i dati, senza toccare un modulo aperto */
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&S&&!busy)refresh()});
+function rileggi(){if(!document.hidden&&S&&!busy)refresh()}
+document.addEventListener("visibilitychange",rileggi);
+/* anche restando aperta: ogni minuto, e appena torna la rete */
+setInterval(rileggi,60*1000);
+window.addEventListener("online",rileggi);window.addEventListener("focus",rileggi);window.addEventListener("pageshow",rileggi);
 var newId="";
 /* chiede al sito, saltando la memoria del browser, se è uscita una versione più nuova */
 function controllaVersione(){if(!/^https?:$/.test(location.protocol)||$("nuova-v"))return;
